@@ -45,6 +45,7 @@
     "@types/passport-google-oauth20": "^2.0.17",
     "@types/pg": "^8.16.0",
     "drizzle-kit": "^0.31.8",
+    "socket.io-client": "^4.8.3",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"
   }
