@@ -96,6 +96,9 @@ export const startTestServer = async () => {
   const { classesRouter } = await import(
     "../src/features/classes/classes.routes.js"
   );
+  const { callsRouter } = await import(
+    "../src/features/calls/calls.routes.js"
+  );
   const { setupSocketIO } = await import("../src/features/chat/socket.js");
 
   await redis.flushDb();
@@ -108,6 +111,7 @@ export const startTestServer = async () => {
   app.use("/discover", discoverRouter);
   app.use("/swipes", swipesRouter);
   app.use("/classes", classesRouter);
+  app.use("/calls", callsRouter);
 
   const server = app.listen(0);
   const io = setupSocketIO(server);

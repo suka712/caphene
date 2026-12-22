@@ -14,6 +14,7 @@ export const SocketEvents = {
   MESSAGES_ARE_READ: "messages_are_read",
   CLASS_HAS_NEW_MESSAGE: "class_has_new_message",
   CLASS_CHANGED: "class_changed",
+  CALL_STARTED: "call_started",
   ERROR: "error",
 } as const;
 // Test to redeploy front and backend Jul 8

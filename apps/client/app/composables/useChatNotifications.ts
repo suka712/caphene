@@ -8,8 +8,17 @@ type MessageData = {
   content: string;
   createdAt: string;
 };
+
+type CallData = {
+  kind: "class" | "match";
+  id: number;
+  caller: string;
+  className: string | null;
+};
+
 const unreadCounts = ref<Map<number, number>>(new Map());
-let listenerAttached = false;
+// Leaving the app's pages closes the socket, and coming back opens a new one.
+let attachedTo: unknown = null;
 
 export const useChatNotifications = () => {
   const { getSocket } = useSocket();
@@ -50,9 +59,8 @@ export const useChatNotifications = () => {
   };
 
   const attachListeners = () => {
-    if (listenerAttached) return;
     const socket = getSocket();
-    if (!socket) return;
+    if (!socket || socket === attachedTo) return;
 
     socket.on(SocketEvents.USER_HAS_NEW_MESSAGE, (messageData: MessageData) => {
       const notificationsEnabled = profile.value?.notificationsEnabled !== false;
@@ -75,7 +83,29 @@ export const useChatNotifications = () => {
       unreadCounts.value = new Map(unreadCounts.value);
     });
 
-    listenerAttached = true;
+    socket.on(SocketEvents.CALL_STARTED, (call: CallData) => {
+      if (profile.value?.notificationsEnabled === false) return;
+      const title = call.className
+        ? `${call.caller} started a call in ${call.className}`
+        : `${call.caller} is calling you`;
+
+      toast.info(title, {
+        duration: 30_000,
+        action: {
+          label: "Join",
+          onClick: () => navigateTo(`/call/${call.kind}/${call.id}`),
+        },
+      });
+      if (
+        "Notification" in window &&
+        Notification.permission === "granted" &&
+        document.hidden
+      ) {
+        showBrowserNotification(title, "Open Caphne to join");
+      }
+    });
+
+    attachedTo = socket;
   };
 
   const clearUnread = (matchId: number) => {

@@ -12,6 +12,7 @@ import { matchesRouter } from "./features/matches/matches.routes.js";
 import { chatRouter } from "./features/chat/chat.routes.js";
 import { setupSocketIO } from "./features/chat/socket.js";
 import { discoverRouter } from "./features/discover/discover.routes.js";
+import { callsRouter } from "./features/calls/calls.routes.js";
 import { classesRouter } from "./features/classes/classes.routes.js";
 import { swipesRouter } from "./features/swipes/swipes.routes.js";
 import {
@@ -46,6 +47,7 @@ app.use("/discover", discoverRouter);
 app.use("/swipes", swipeLimiter, swipesRouter);
 app.use("/chat", chatRouter);
 app.use("/classes", classesRouter);
+app.use("/calls", callsRouter);
 
 const server = createServer(app);
 setupSocketIO(server);

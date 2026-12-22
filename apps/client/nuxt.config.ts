@@ -5,6 +5,7 @@ export default defineNuxtConfig({
   routeRules: {
     "/": { ssr: false },
     "/chat/**": { ssr: false },
+    "/call/**": { ssr: false },
     "/classes": { ssr: false },
     "/classes/**": { ssr: false },
     "/join/**": { ssr: false },
