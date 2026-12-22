@@ -1,0 +1,9 @@
+[Unit]
+Description=Run Caphne nightly before the new UTC day starts (06:30 in Vietnam)
+
+[Timer]
+OnCalendar=*-*-* 23:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

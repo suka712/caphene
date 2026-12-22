@@ -91,6 +91,29 @@ test:
   script:
     - pnpm -r test
 
+# The Go nightly job (apps/nightly). Its tests apply the server's migrations.
+test-nightly:
+  stage: checks
+  image: golang:1.25
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: test
+    POSTGRES_PASSWORD: test
+    POSTGRES_DB: test
+    TEST_DATABASE_URL: postgresql://test:test@postgres:5432/test
+  script:
+    - cd apps/nightly
+    - test -z "$(gofmt -l .)"
+    - go vet ./...
+    - go test ./...
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - apps/nightly/**/*
+        - apps/server/src/db/migrations/**/*
+
 # ---------------------------------------------------------------------------
 # Terraform (mirror of apply-infra.yml + pr-infra-plan.yml)
 # ---------------------------------------------------------------------------
