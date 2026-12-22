@@ -1,7 +1,17 @@
-import { rateLimit } from "express-rate-limit";
+import type { Request } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { verifyToken } from "../features/auth/jwt.service.js";
+
+// Everyone on a campus network can share one IP address, so signed-in people
+// are counted one by one. The token is verified, so a made-up one gets nowhere.
+const keyGenerator = (req: Request) => {
+  const payload = req.cookies?.token && verifyToken(req.cookies.token);
+  return payload ? `user:${payload.userId}` : ipKeyGenerator(req.ip ?? "");
+};
 
 const limiter = (windowMinutes: number, limit: number) =>
   rateLimit({
+    keyGenerator,
     windowMs: windowMinutes * 60 * 1000,
     limit,
     standardHeaders: "draft-7",
@@ -9,7 +19,7 @@ const limiter = (windowMinutes: number, limit: number) =>
     message: { error: "Too many requests, please try again later." },
   });
 
-// Applied to every route; per-IP (in-memory, single instance).
+// Applied to every route, per person or IP (in-memory, single instance).
 export const globalLimiter = limiter(1, 120);
 // Unauthenticated / abusable endpoints.
 export const authLimiter = limiter(15, 30);
