@@ -11,14 +11,17 @@ export const useChatSocket = (
   const { getSocket, isConnected } = useSocket();
   const { clearUnread } = useChatNotifications();
 
+  const handleConnect = () => {
+    const socket = getSocket();
+    socket?.emit(SocketEvents.USER_JOINS_MATCH_ROOM, matchId);
+    socket?.emit(SocketEvents.USER_MARKS_READ, matchId);
+  };
+
   const setupListeners = () => {
     const socket = getSocket();
     if (!socket) return;
 
-    socket.on("connect", () => {
-      socket.emit(SocketEvents.USER_JOINS_MATCH_ROOM, matchId);
-      socket.emit(SocketEvents.USER_MARKS_READ, matchId);
-    });
+    socket.on("connect", handleConnect);
 
     if (socket.connected) {
       socket.emit(SocketEvents.USER_JOINS_MATCH_ROOM, matchId);
@@ -61,7 +64,8 @@ export const useChatSocket = (
       socket.emit(SocketEvents.USER_LEAVES_MATCH_ROOM, matchId);
       socket.off(SocketEvents.MATCH_ROOM_HAS_NEW_MESSAGE);
       socket.off(SocketEvents.ERROR);
-      socket.off("connect");
+      // Only this handler: useSocket's own one keeps isConnected up to date.
+      socket.off("connect", handleConnect);
     }
     document.removeEventListener("visibilitychange", handleVisibilityChange);
   };

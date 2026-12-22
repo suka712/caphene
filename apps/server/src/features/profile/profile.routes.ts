@@ -115,7 +115,16 @@ profileRouter.put(
   rejectFutureBirthday,
   async (req, res) => {
     const authUser = req.user as User;
-    const updates = req.body;
+
+    // Copy only editable fields, so a request can't set userId, id and so on.
+    const updates = Object.fromEntries(
+      Object.keys(updateProfileSchema.properties)
+        .filter((field) => req.body[field] !== undefined)
+        .map((field) => [field, req.body[field]]),
+    );
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: "Nothing to update" });
+    }
 
     let updated;
     try {
