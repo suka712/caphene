@@ -34,6 +34,7 @@ Fill in your major, year, goals, and vibe — Caphne matches you with compatible
 
 - **🧐 Smart matching** — paired on major, year, goals, and interests. Not feeling today's matches? Swipe on and reroll.
 - **💬 Real-time chat** — Socket.io messaging with browser push notifications, so you never miss a message.
+- **🎓 Classes** — create or join a class, chat with the group, plan study sessions, and invite friends with a link.
 - **🧭 Discover** — browse a directory of students who've opted their profile public.
 - **🙋 Your profile, your control** — create and edit your profile as you evolve, find your study partners.
 
@@ -62,6 +63,7 @@ A pnpm monorepo:
 apps/
   client/     Nuxt frontend
   server/     Express API + Socket.io gateway
+  nightly/    Go job: daily study buddy suggestions and cleanup
 packages/     shared types & socket-event contracts
 infra/        Terraform modules (frontend + backend) on AWS
 ```
