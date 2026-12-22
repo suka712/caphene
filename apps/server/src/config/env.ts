@@ -19,4 +19,8 @@ export const env = {
   githubClientSecret: requireEnv("GITHUB_CLIENT_SECRET"),
   nodeEnv: requireEnv("NODE_ENV"),
   redisUrl: requireEnv("REDIS_URL"),
+  // Optional: calls stay hidden in the app until all three are set.
+  livekitUrl: process.env.LIVEKIT_URL,
+  livekitApiKey: process.env.LIVEKIT_API_KEY,
+  livekitApiSecret: process.env.LIVEKIT_API_SECRET,
 } as const;

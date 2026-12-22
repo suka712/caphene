@@ -35,6 +35,7 @@ Fill in your major, year, goals, and vibe — Caphne matches you with compatible
 - **🧐 Smart matching** — paired on major, year, goals, and interests. Not feeling today's matches? Swipe on and reroll.
 - **💬 Real-time chat** — Socket.io messaging with browser push notifications, so you never miss a message.
 - **🎓 Classes** — create or join a class, chat with the group, plan study sessions, and invite friends with a link.
+- **📹 Calls** — voice, video and screen sharing, in a class or one to one.
 - **🧭 Discover** — browse a directory of students who've opted their profile public.
 - **🙋 Your profile, your control** — create and edit your profile as you evolve, find your study partners.
 
@@ -94,6 +95,14 @@ pnpm --filter=server db:seed      # optional — demo data
 
 # 4. Run client + server together
 pnpm dev
+```
+
+### Voice and video calls
+
+Calls run on [LiveKit](https://livekit.io) and stay hidden until the server has `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. For local development, start one with Docker and use `ws://localhost:7880`, `devkey` and `secret`:
+
+```bash
+docker run --rm -p 7880:7880 -p 7881:7881 livekit/livekit-server --dev --bind 0.0.0.0 --node-ip 127.0.0.1
 ```
 
 ### Tests

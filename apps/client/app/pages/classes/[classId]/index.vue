@@ -365,6 +365,7 @@ const askToLeave = () => {
           <Skeleton class="h-5 w-32 rounded-md" />
           <Skeleton class="h-3 w-20 rounded-md" />
         </div>
+        <CallButton v-if="detail" kind="class" :id="classId" />
       </div>
       <div class="flex gap-5" role="tablist">
         <button

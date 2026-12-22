@@ -8,6 +8,7 @@ import { profiles } from "../../db/schema.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { validateBody } from "../../middleware/validateBody.js";
 import { getIO } from "../chat/socket.js";
+import { dropFromCall } from "../calls/calls.services.js";
 import { classRoom } from "./classes.socket.js";
 import {
   browseClasses,
@@ -184,6 +185,7 @@ classesRouter.post("/:classId/leave", requireMember, async (req, res) => {
   const userId = req.user!.id;
   await leaveClass(classId, userId);
   exitRoom(classId, userId);
+  dropFromCall(`class-${classId}`, userId);
   announceChange(classId);
   res.json({ id: classId });
 });
@@ -201,6 +203,7 @@ classesRouter.delete(
     // Before they leave the room, so their open page finds out too.
     announceChange(classId);
     exitRoom(classId, userId);
+    dropFromCall(`class-${classId}`, userId);
     res.json({ id: classId });
   },
 );

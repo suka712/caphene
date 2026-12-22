@@ -223,6 +223,7 @@ onUnmounted(() => {
             </p>
           </div>
         </div>
+        <CallButton kind="match" :id="matchId" class="ml-auto" />
       </div>
 
       <!-- Messages -->
