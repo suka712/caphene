@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { after } from "node:test";
 import { Client } from "pg";
+import { io as connectSocket, type Socket } from "socket.io-client";
 
 const migrationsDir = new URL("../src/db/migrations/", import.meta.url);
 
@@ -92,6 +93,10 @@ export const startTestServer = async () => {
   const { swipesRouter } = await import(
     "../src/features/swipes/swipes.routes.js"
   );
+  const { classesRouter } = await import(
+    "../src/features/classes/classes.routes.js"
+  );
+  const { setupSocketIO } = await import("../src/features/chat/socket.js");
 
   await redis.flushDb();
 
@@ -102,14 +107,21 @@ export const startTestServer = async () => {
   app.use("/matches", matchesRouter);
   app.use("/discover", discoverRouter);
   app.use("/swipes", swipesRouter);
+  app.use("/classes", classesRouter);
 
   const server = app.listen(0);
+  const io = setupSocketIO(server);
   await new Promise((resolve) => server.once("listening", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
+  const sockets: Socket[] = [];
+
   after(async () => {
+    for (const socket of sockets) socket.disconnect();
+    // Disconnecting saves lastActiveAt; let that finish before the pool closes.
+    await new Promise((resolve) => setTimeout(resolve, 50));
     server.closeAllConnections();
-    await new Promise((resolve) => server.close(resolve));
+    await io.close();
     await redis.close();
     await db.$client.end();
     await database.drop();
@@ -156,5 +168,26 @@ export const startTestServer = async () => {
     return { status: res.status, text, body: JSON.parse(text) };
   };
 
-  return { sql: database.client, createUser, createUserWithProfile, request };
+  const connect = async (userId: number): Promise<Socket> => {
+    const socket = connectSocket(base, {
+      transports: ["websocket"],
+      extraHeaders: { cookie: `token=${signToken(userId)}` },
+    });
+    sockets.push(socket);
+    await new Promise<void>((resolve, reject) => {
+      socket.once("connect", resolve);
+      socket.once("connect_error", reject);
+    });
+    // The server looks up class rooms after connecting.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return socket;
+  };
+
+  return {
+    sql: database.client,
+    createUser,
+    createUserWithProfile,
+    request,
+    connect,
+  };
 };

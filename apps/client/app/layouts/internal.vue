@@ -18,6 +18,20 @@ onMounted(() => {
 onUnmounted(() => {
   internalDisconnect();
 });
+
+// Someone who opened an invite link while signed out goes back to it as soon
+// as they're signed in and have a profile.
+const { profile } = useProfile();
+watch(
+  profile,
+  (loaded) => {
+    const code = getPendingInvite();
+    if (!loaded || !code) return;
+    clearPendingInvite();
+    navigateTo(`/join/${code}`);
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -59,6 +73,14 @@ onUnmounted(() => {
         active-class="!text-primary"
       >
         <Icon name="lucide:heart-handshake" size="22" />
+      </NuxtLink>
+      <NuxtLink
+        to="/classes"
+        aria-label="Classes"
+        class="text-primary/40 hover:text-primary transition-colors"
+        active-class="!text-primary"
+      >
+        <Icon name="lucide:graduation-cap" size="22" />
       </NuxtLink>
       <NuxtLink
         to="/chat"

@@ -10,6 +10,8 @@ import {
   pgEnum,
   unique,
   uniqueIndex,
+  index,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -137,3 +139,84 @@ export const messages = pgTable("messages", {
     .defaultNow(),
   readAt: timestamp("read_at", { withTimezone: true }),
 });
+
+export const classes = pgTable("classes", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  subject: text("subject").notNull(), // free text, e.g. "PRF192" or "JLPT N3"
+  description: text("description").notNull().default(""),
+  // Public classes can be found and joined by anyone; the rest need the code.
+  isPublic: boolean("is_public").notNull().default(true),
+  inviteCode: text("invite_code").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+});
+
+export const classRole = pgEnum("class_role", ["owner", "member"]);
+export type ClassRole = (typeof classRole.enumValues)[number];
+
+export const classMembers = pgTable(
+  "class_members",
+  {
+    classId: integer("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: classRole("role").notNull().default("member"),
+    joinedAt: timestamp("joined_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastReadMessageId: integer("last_read_message_id").notNull().default(0),
+    // Set when the owner removes someone. The row stays so they can't rejoin.
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.classId, t.userId] }),
+    index("class_members_user_idx").on(t.userId),
+    uniqueIndex("class_members_one_owner")
+      .on(t.classId)
+      .where(sql`${t.role} = 'owner'`),
+  ],
+);
+
+export const classMessages = pgTable(
+  "class_messages",
+  {
+    id: serial("id").primaryKey(),
+    classId: integer("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    senderId: integer("sender_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("class_messages_class_idx").on(t.classId, t.id)],
+);
+
+export const studySessions = pgTable(
+  "study_sessions",
+  {
+    id: serial("id").primaryKey(),
+    classId: integer("class_id")
+      .notNull()
+      .references(() => classes.id, { onDelete: "cascade" }),
+    createdBy: integer("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    durationMinutes: integer("duration_minutes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("study_sessions_class_idx").on(t.classId, t.startsAt)],
+);

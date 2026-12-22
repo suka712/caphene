@@ -43,8 +43,11 @@ const revealed = reactive({
   pairs: false,
 });
 
+const hasInvite = ref(false);
+
 onMounted(() => {
   fetchUser();
+  hasInvite.value = !!getPendingInvite();
 
   const sections: {
     el: HTMLElement | undefined;
@@ -151,8 +154,13 @@ onMounted(() => {
             <p
               class="text-sm font-medium text-muted-foreground leading-relaxed mb-8"
             >
-              Sign in to start matching with students near you based on your
-              major and goals.
+              <template v-if="hasInvite">
+                Sign in to see the class you've been invited to.
+              </template>
+              <template v-else>
+                Sign in to start matching with students near you based on your
+                major and goals.
+              </template>
             </p>
 
             <ClientOnly>

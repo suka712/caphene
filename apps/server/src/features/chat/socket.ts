@@ -13,6 +13,7 @@ import { users } from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import { createSocketLimiter } from "../../middleware/rateLimit.js";
 import { SocketEvents } from "@caphne/shared/socket-events";
+import { registerClassHandlers } from "../classes/classes.socket.js";
 
 let ioInstance: SocketIOServer | null = null;
 
@@ -69,6 +70,8 @@ export function setupSocketIO(httpServer: HttpServer) {
     const sockets = onlineUsers.get(userId) ?? new Set();
     sockets.add(socket.id);
     onlineUsers.set(userId, sockets);
+
+    registerClassHandlers(io, socket, userId, allowMessage);
 
     socket.on(SocketEvents.USER_JOINS_MATCH_ROOM, async (matchId: number) => {
       if (typeof matchId !== "number" || isNaN(matchId)) {
