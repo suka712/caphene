@@ -4,7 +4,7 @@ variable "bucket_name" {
 }
 
 variable "domain_name" {
-  description = "Apex domain (caphne.co)"
+  description = "Apex domain (caphene.space)"
   type        = string
 }
 
@@ -14,7 +14,7 @@ variable "zone_id" {
 }
 
 variable "cert_arn" {
-  description = "ACM cert ARN (us-east-1) for caphne.co + www"
+  description = "ACM cert ARN (us-east-1) for caphene.space + www"
   type        = string
 }
 
@@ -22,14 +22,4 @@ variable "name_tag" {
   description = "CloudFront distribution Name tag"
   type        = string
   default     = "Caphne"
-}
-
-variable "new_domain_name" {
-  description = "Domain the app is moving to (caphene.space)"
-  type        = string
-}
-
-variable "new_zone_id" {
-  description = "Route 53 hosted zone ID of the domain the app is moving to"
-  type        = string
 }

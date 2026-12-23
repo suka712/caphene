@@ -44,7 +44,7 @@ resource "aws_cloudfront_function" "redirect" {
   comment = "Sends www to the main domain"
   runtime = "cloudfront-js-2.0"
   publish = true
-  code    = templatefile("${path.module}/redirect.js", { domain = var.new_domain_name })
+  code    = templatefile("${path.module}/redirect.js", { domain = var.domain_name })
 }
 
 resource "aws_cloudfront_distribution" "this" {
@@ -54,7 +54,7 @@ resource "aws_cloudfront_distribution" "this" {
   default_root_object = "index.html"
   price_class         = "PriceClass_All"
   http_version        = "http2"
-  aliases             = [var.new_domain_name, "www.${var.new_domain_name}"]
+  aliases             = [var.domain_name, "www.${var.domain_name}"]
 
   tags = {
     Name = var.name_tag
@@ -131,34 +131,10 @@ resource "aws_s3_bucket_policy" "this" {
 }
 
 # Apex + www records aliasing to the distribution
-resource "aws_route53_record" "apex_a" {
+resource "aws_route53_record" "site" {
+  for_each = toset([var.domain_name, "www.${var.domain_name}"])
+
   zone_id = var.zone_id
-  name    = var.domain_name
-  type    = "A"
-
-  alias {
-    name                   = aws_cloudfront_distribution.this.domain_name
-    zone_id                = aws_cloudfront_distribution.this.hosted_zone_id
-    evaluate_target_health = false
-  }
-}
-
-resource "aws_route53_record" "www_a" {
-  zone_id = var.zone_id
-  name    = "www.${var.domain_name}"
-  type    = "A"
-
-  alias {
-    name                   = aws_cloudfront_distribution.this.domain_name
-    zone_id                = aws_cloudfront_distribution.this.hosted_zone_id
-    evaluate_target_health = false
-  }
-}
-
-resource "aws_route53_record" "new_site" {
-  for_each = toset([var.new_domain_name, "www.${var.new_domain_name}"])
-
-  zone_id = var.new_zone_id
   name    = each.key
   type    = "A"
 
@@ -167,4 +143,9 @@ resource "aws_route53_record" "new_site" {
     zone_id                = aws_cloudfront_distribution.this.hosted_zone_id
     evaluate_target_health = false
   }
+}
+
+moved {
+  from = aws_route53_record.new_site
+  to   = aws_route53_record.site
 }

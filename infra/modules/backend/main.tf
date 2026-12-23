@@ -270,11 +270,11 @@ resource "aws_cloudfront_distribution" "api" {
   comment         = "caphne-api"
   price_class     = "PriceClass_All"
   http_version    = "http2"
-  aliases         = ["api.${var.new_domain_name}"]
+  aliases         = ["api.${var.domain_name}"]
 
   origin {
     origin_id   = "caphne-origin"
-    domain_name = "origin.${var.new_domain_name}"
+    domain_name = "origin.${var.domain_name}"
 
     custom_origin_config {
       http_port                = 8080
@@ -316,7 +316,16 @@ resource "aws_cloudfront_distribution" "api" {
 # =========================
 # DNS records pointing at backend resources
 # =========================
-resource "aws_route53_record" "api_a" {
+
+resource "aws_route53_record" "origin" {
+  zone_id = var.zone_id
+  name    = "origin.${var.domain_name}"
+  type    = "AAAA"
+  ttl     = 60
+  records = aws_instance.this.ipv6_addresses
+}
+
+resource "aws_route53_record" "api" {
   zone_id = var.zone_id
   name    = "api.${var.domain_name}"
   type    = "A"
@@ -328,30 +337,12 @@ resource "aws_route53_record" "api_a" {
   }
 }
 
-resource "aws_route53_record" "origin_aaaa" {
-  zone_id = var.zone_id
-  name    = "origin.${var.domain_name}"
-  type    = "AAAA"
-  ttl     = 60
-  records = aws_instance.this.ipv6_addresses
+moved {
+  from = aws_route53_record.new_origin_aaaa
+  to   = aws_route53_record.origin
 }
 
-resource "aws_route53_record" "new_origin_aaaa" {
-  zone_id = var.new_zone_id
-  name    = "origin.${var.new_domain_name}"
-  type    = "AAAA"
-  ttl     = 60
-  records = aws_instance.this.ipv6_addresses
-}
-
-resource "aws_route53_record" "new_api_a" {
-  zone_id = var.new_zone_id
-  name    = "api.${var.new_domain_name}"
-  type    = "A"
-
-  alias {
-    name                   = aws_cloudfront_distribution.api.domain_name
-    zone_id                = aws_cloudfront_distribution.api.hosted_zone_id
-    evaluate_target_health = false
-  }
+moved {
+  from = aws_route53_record.new_api_a
+  to   = aws_route53_record.api
 }

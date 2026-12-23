@@ -9,7 +9,7 @@ variable "api_cert_arn" {
 }
 
 variable "domain_name" {
-  description = "Apex domain (caphne.co)"
+  description = "Apex domain (caphene.space)"
   type        = string
 }
 
@@ -34,14 +34,4 @@ variable "instance_name_tag" {
   description = "Name tag on the EC2"
   type        = string
   default     = "caphne-prod-v6"
-}
-
-variable "new_zone_id" {
-  description = "Route 53 hosted zone ID of the domain the app is moving to"
-  type        = string
-}
-
-variable "new_domain_name" {
-  description = "Domain the app is moving to (caphene.space)"
-  type        = string
 }
