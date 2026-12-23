@@ -13,10 +13,12 @@ module "dns" {
 module "frontend" {
   source = "./modules/frontend"
 
-  bucket_name = "caphne-frontend-bucket"
-  domain_name = "caphne.co"
-  zone_id     = module.dns.zone_id
-  cert_arn    = module.dns.frontend_cert_arn
+  bucket_name     = "caphne-frontend-bucket"
+  domain_name     = "caphne.co"
+  zone_id         = module.dns.zone_id
+  new_domain_name = "caphene.space"
+  new_zone_id     = module.dns.new_zone_id
+  cert_arn        = module.dns.site_cert_arn
 }
 
 module "backend" {
@@ -26,7 +28,7 @@ module "backend" {
   zone_id         = module.dns.zone_id
   new_domain_name = "caphene.space"
   new_zone_id     = module.dns.new_zone_id
-  api_cert_arn    = module.dns.api_cert_arn
+  api_cert_arn    = module.dns.site_api_cert_arn
   instance_ami    = "ami-0b605d0e1f3fc1fa8"
 }
 

@@ -46,7 +46,12 @@ resource "aws_cloudfront_distribution" "this" {
   default_root_object = "index.html"
   price_class         = "PriceClass_All"
   http_version        = "http2"
-  aliases             = [var.domain_name, "www.${var.domain_name}"]
+  aliases = [
+    var.new_domain_name,
+    "www.${var.new_domain_name}",
+    var.domain_name,
+    "www.${var.domain_name}",
+  ]
 
   tags = {
     Name = var.name_tag
@@ -133,6 +138,20 @@ resource "aws_route53_record" "apex_a" {
 resource "aws_route53_record" "www_a" {
   zone_id = var.zone_id
   name    = "www.${var.domain_name}"
+  type    = "A"
+
+  alias {
+    name                   = aws_cloudfront_distribution.this.domain_name
+    zone_id                = aws_cloudfront_distribution.this.hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
+resource "aws_route53_record" "new_site" {
+  for_each = toset([var.new_domain_name, "www.${var.new_domain_name}"])
+
+  zone_id = var.new_zone_id
+  name    = each.key
   type    = "A"
 
   alias {

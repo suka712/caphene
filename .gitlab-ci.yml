@@ -64,7 +64,7 @@ build-client:
   stage: checks
   extends: .node
   variables:
-    NUXT_PUBLIC_API_BASE: https://api.caphne.co
+    NUXT_PUBLIC_API_BASE: https://api.caphene.space
   script:
     - pnpm --filter client generate
 
@@ -177,7 +177,7 @@ deploy-frontend:
   image: node:24-slim
   resource_group: deploy-frontend
   variables:
-    NUXT_PUBLIC_API_BASE: https://api.caphne.co
+    NUXT_PUBLIC_API_BASE: https://api.caphene.space
   before_script:
     - echo "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
     - apt-get update -qq && apt-get install -y -qq awscli
