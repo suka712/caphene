@@ -6,6 +6,8 @@ After=network-online.target
 [Service]
 Type=oneshot
 User=ubuntu
+# The server has no IPv4 internet, and the default AWS endpoints are IPv4 only.
+Environment=AWS_USE_DUALSTACK_ENDPOINT=true
 # Add -delete at the end to really delete old rows; without it they're counted.
 ExecStart=/bin/sh -c 'DATABASE_URL="$(aws ssm get-parameter --region ap-southeast-1 --name /caphne/prod/DATABASE_URL --with-decryption --query Parameter.Value --output text)" exec /usr/local/bin/caphne-nightly'
 TimeoutStartSec=15min

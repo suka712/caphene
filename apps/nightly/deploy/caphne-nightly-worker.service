@@ -6,6 +6,8 @@ StartLimitIntervalSec=0
 
 [Service]
 User=ubuntu
+# The server has no IPv4 internet, and the default AWS endpoints are IPv4 only.
+Environment=AWS_USE_DUALSTACK_ENDPOINT=true
 # RETSU_ADDRS, RETSU_CA and RETSU_TOKEN; owned by root, mode 600.
 EnvironmentFile=/etc/caphne-nightly/retsu.env
 # Add -delete at the end to really delete old rows; without it they're counted.
