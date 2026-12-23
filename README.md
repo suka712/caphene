@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://caphne.co"><b>caphne.co</b></a> — live, with 300+ students across FPT University campuses
+  <a href="https://caphene.space"><b>caphene.space</b></a> — live, with 300+ students across FPT University campuses
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@ Fill in your major, year, goals, and vibe — Caphene matches you with compatibl
 - **🧭 Discover** — browse a directory of students who've opted their profile public.
 - **🙋 Your profile, your control** — create and edit your profile as you evolve, find your study partners.
 
-Sign up with email, Google, or GitHub at **[caphne.co](https://caphne.co)**.
+Sign up with email, Google, or GitHub at **[caphene.space](https://caphene.space)**.
 
 ---
 

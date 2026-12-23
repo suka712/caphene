@@ -69,19 +69,12 @@ resource "aws_route53_zone" "new" {
   name = var.new_zone_name
 }
 
-# These cover both domains: a distribution takes one certificate, and it has to
-# serve the new domain while redirecting the old one. The old names must come
-# off before the old domain lapses, or these can't be renewed.
 resource "aws_acm_certificate" "site" {
   provider = aws.us_east_1
 
-  domain_name = var.new_zone_name
-  subject_alternative_names = [
-    "www.${var.new_zone_name}",
-    var.zone_name,
-    "www.${var.zone_name}",
-  ]
-  validation_method = "DNS"
+  domain_name               = var.new_zone_name
+  subject_alternative_names = ["www.${var.new_zone_name}"]
+  validation_method         = "DNS"
 
   lifecycle {
     create_before_destroy = true
@@ -91,20 +84,18 @@ resource "aws_acm_certificate" "site" {
 resource "aws_acm_certificate" "site_api" {
   provider = aws.us_east_1
 
-  domain_name               = "api.${var.new_zone_name}"
-  subject_alternative_names = ["api.${var.zone_name}"]
-  validation_method         = "DNS"
+  domain_name       = "api.${var.new_zone_name}"
+  validation_method = "DNS"
 
   lifecycle {
     create_before_destroy = true
   }
 }
 
-# Only the new names: the old ones validate through the records above.
 resource "aws_route53_record" "new_validation" {
   for_each = merge(
-    { for o in aws_acm_certificate.site.domain_validation_options : o.domain_name => o if endswith(o.domain_name, var.new_zone_name) },
-    { for o in aws_acm_certificate.site_api.domain_validation_options : o.domain_name => o if endswith(o.domain_name, var.new_zone_name) },
+    { for o in aws_acm_certificate.site.domain_validation_options : o.domain_name => o },
+    { for o in aws_acm_certificate.site_api.domain_validation_options : o.domain_name => o },
   )
 
   zone_id = aws_route53_zone.new.zone_id
