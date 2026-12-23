@@ -112,7 +112,7 @@ export const describeSubmitFailure = (error: unknown): SubmitFailure => {
   if (!statusCode) {
     return {
       kind: "retry",
-      message: "Couldn't reach Caphne. Check your connection and try again.",
+      message: "Couldn't reach Caphene. Check your connection and try again.",
     };
   }
   return {

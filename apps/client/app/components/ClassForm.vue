@@ -110,7 +110,7 @@ const onSubmit = async () => {
         <p class="text-xs text-muted-foreground font-medium">
           {{
             fields.isPublic
-              ? "Anyone on Caphne can find and join it"
+              ? "Anyone on Caphene can find and join it"
               : "Only people with the invite link can join"
           }}
         </p>
