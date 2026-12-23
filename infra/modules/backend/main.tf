@@ -270,11 +270,11 @@ resource "aws_cloudfront_distribution" "api" {
   comment         = "caphne-api"
   price_class     = "PriceClass_All"
   http_version    = "http2"
-  aliases         = ["api.${var.domain_name}"]
+  aliases         = ["api.${var.new_domain_name}"]
 
   origin {
     origin_id   = "caphne-origin"
-    domain_name = "origin.${var.domain_name}"
+    domain_name = "origin.${var.new_domain_name}"
 
     custom_origin_config {
       http_port                = 8080
@@ -342,4 +342,16 @@ resource "aws_route53_record" "new_origin_aaaa" {
   type    = "AAAA"
   ttl     = 60
   records = aws_instance.this.ipv6_addresses
+}
+
+resource "aws_route53_record" "new_api_a" {
+  zone_id = var.new_zone_id
+  name    = "api.${var.new_domain_name}"
+  type    = "A"
+
+  alias {
+    name                   = aws_cloudfront_distribution.api.domain_name
+    zone_id                = aws_cloudfront_distribution.api.hosted_zone_id
+    evaluate_target_health = false
+  }
 }

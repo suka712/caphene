@@ -23,3 +23,13 @@ variable "name_tag" {
   type        = string
   default     = "Caphne"
 }
+
+variable "new_domain_name" {
+  description = "Domain the app is moving to (caphene.space)"
+  type        = string
+}
+
+variable "new_zone_id" {
+  description = "Route 53 hosted zone ID of the domain the app is moving to"
+  type        = string
+}

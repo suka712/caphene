@@ -13,6 +13,16 @@ output "api_cert_arn" {
   value       = aws_acm_certificate.api.arn
 }
 
+output "site_cert_arn" {
+  description = "ACM cert ARN for the site (us-east-1)"
+  value       = aws_acm_certificate.site.arn
+}
+
+output "site_api_cert_arn" {
+  description = "ACM cert ARN for the API (us-east-1)"
+  value       = aws_acm_certificate.site_api.arn
+}
+
 output "new_zone_id" {
   description = "Route 53 hosted zone ID of the new domain"
   value       = aws_route53_zone.new.zone_id
