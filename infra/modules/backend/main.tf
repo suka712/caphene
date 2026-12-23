@@ -335,3 +335,11 @@ resource "aws_route53_record" "origin_aaaa" {
   ttl     = 60
   records = aws_instance.this.ipv6_addresses
 }
+
+resource "aws_route53_record" "new_origin_aaaa" {
+  zone_id = var.new_zone_id
+  name    = "origin.${var.new_domain_name}"
+  type    = "AAAA"
+  ttl     = 60
+  records = aws_instance.this.ipv6_addresses
+}

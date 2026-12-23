@@ -35,3 +35,13 @@ variable "instance_name_tag" {
   type        = string
   default     = "caphne-prod-v6"
 }
+
+variable "new_zone_id" {
+  description = "Route 53 hosted zone ID of the domain the app is moving to"
+  type        = string
+}
+
+variable "new_domain_name" {
+  description = "Domain the app is moving to (caphene.space)"
+  type        = string
+}
