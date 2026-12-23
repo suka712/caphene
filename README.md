@@ -52,6 +52,7 @@ Sign up with email, Google, or GitHub at **[caphene.space](https://caphene.space
 | **Database** | PostgreSQL + Drizzle ORM |
 | **Auth** | Email (Resend) + OAuth (Google, GitHub) |
 | **Infra** | Terraform on AWS · CI/CD with GitLab CI |
+| **Monitoring** | OpenTelemetry, Prometheus, Tempo, Grafana |
 | **Tooling** | pnpm workspaces, TypeScript end to end |
 
 ---
@@ -66,14 +67,16 @@ apps/
   server/     Express API + Socket.io gateway
   nightly/    Go job: daily study buddy suggestions and cleanup
 packages/     shared types & socket-event contracts
-infra/        Terraform modules (frontend + backend) on AWS
+infra/        Terraform for AWS, and the server's setup
+ops/          monitoring: metrics, traces, alerts and the dashboard
 ```
 
 Client is Nuxt 4 with SSR on the landing page.
 Server is Express + Socket.io.
 Database is PostgreSQL + Drizzle ORM.
 Types and contracts are shared in `packages/`.
-Infrastructure is fully codified in `infra/` and shipped by the pipelines in `.gitlab-ci.yml`.
+Infrastructure is codified in `infra/` and applied by hand; the pipelines in `.gitlab-ci.yml` test and deploy the app.
+How we watch it is in [`ops/README.md`](ops/README.md).
 
 ---
 

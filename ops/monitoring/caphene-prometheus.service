@@ -1,0 +1,12 @@
+[Unit]
+Description=Prometheus for Caphene
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/.local/share/caphene-monitoring
+ExecStart=%h/.local/share/caphene-monitoring/prometheus/prometheus --config.file=prometheus.yml --storage.tsdb.path=prometheus-data --storage.tsdb.retention.time=90d --storage.tsdb.retention.size=1GB --web.listen-address=127.0.0.1:9091
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

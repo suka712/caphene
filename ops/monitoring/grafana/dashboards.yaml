@@ -1,0 +1,3 @@
+apiVersion: 1
+providers:
+  - { name: caphene, folder: Caphene, type: file, options: { path: HOME_DIR/.local/share/caphene-monitoring/grafana } }

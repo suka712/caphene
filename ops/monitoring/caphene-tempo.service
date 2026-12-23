@@ -1,0 +1,14 @@
+[Unit]
+Description=Tempo, the store of Caphene's traces
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/.local/share/caphene-monitoring
+ExecStart=%h/.local/share/caphene-monitoring/tempo/tempo -config.file=tempo.yaml
+# After a reboot it fails until the private network is up, then starts.
+Restart=always
+RestartSec=5
+MemoryMax=1G
+
+[Install]
+WantedBy=default.target

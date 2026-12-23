@@ -1,0 +1,12 @@
+# install.sh fills in SERVER_ADDRESS, the server's address on our private network.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [alerts.yml]
+
+scrape_configs:
+  - job_name: caphene
+    static_configs:
+      - targets: ["SERVER_ADDRESS:9464"]
+        labels: { instance: server }

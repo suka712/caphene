@@ -1,0 +1,4 @@
+apiVersion: 1
+datasources:
+  - { name: Caphene metrics, uid: caphene-prometheus, type: prometheus, access: proxy, url: "http://127.0.0.1:9091" }
+  - { name: Caphene traces, uid: caphene-tempo, type: tempo, access: proxy, url: "http://127.0.0.1:3200" }

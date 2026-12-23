@@ -135,6 +135,22 @@ terraform:
       changes:
         - infra/**/*
 
+# The monitoring's settings are valid, and each alert fires when it should.
+monitoring:
+  stage: checks
+  tags: [ksx]
+  image:
+    name: prom/prometheus:v3.17.0
+    entrypoint: [""]
+  script:
+    - cd ops/monitoring
+    - promtool check config prometheus.yml
+    - promtool test rules alerts_test.yml
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - ops/monitoring/**/*
+
 # ---------------------------------------------------------------------------
 # Deploy: one click, then each job starts when the one before it succeeds.
 # A failure stops the rest. resource_group = one deploy at a time.

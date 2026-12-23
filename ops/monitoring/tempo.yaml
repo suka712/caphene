@@ -1,0 +1,33 @@
+# Keeps traces for 14 days. install.sh fills in MONITOR_ADDRESS, this machine's
+# address on our private network: the server sends traces there. Grafana reads
+# them on this machine.
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 3200
+  grpc_listen_address: 127.0.0.1
+  grpc_listen_port: 9096
+  log_level: warn
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http: { endpoint: "MONITOR_ADDRESS:4318" }
+
+storage:
+  trace:
+    backend: local
+    local: { path: tempo-data/blocks }
+    wal: { path: tempo-data/wal }
+live_store:
+  wal: { path: tempo-data/live }
+  shutdown_marker_dir: tempo-data/live-shutdown
+block_builder:
+  wal: { path: tempo-data/block-builder }
+backend_scheduler:
+  local_work_path: tempo-data/scheduler
+overrides:
+  defaults:
+    compaction: { block_retention: 336h }
+
+usage_report: { reporting_enabled: false }

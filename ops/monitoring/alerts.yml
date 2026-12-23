@@ -1,0 +1,57 @@
+# What needs a person. alerts_test.yml tests each one:
+#   promtool test rules ops/monitoring/alerts_test.yml
+groups:
+  - name: caphene
+    rules:
+      - alert: ServerDown
+        expr: up{job="caphene"} == 0
+        for: 2m
+        annotations:
+          summary: The API, or the machine it runs on, hasn't answered for 2 minutes
+
+      - alert: RestartingOften
+        expr: resets(nodejs_eventloop_time_total{nodejs_eventloop_state="active"}[30m]) > 3
+        annotations:
+          summary: The API restarted {{ $value }} times in 30 minutes
+
+      - alert: ManyErrors
+        expr: >
+          sum(increase(http_server_request_duration_count{http_response_status_code=~"5.."}[10m]))
+          / sum(increase(http_server_request_duration_count[10m])) > 0.05
+          and
+          sum(increase(http_server_request_duration_count{http_response_status_code=~"5.."}[10m])) > 5
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of requests failed in the last 10 minutes"
+
+      - alert: Slow
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_bucket[10m]))) > 1
+          and sum(increase(http_server_request_duration_count[10m])) > 20
+        for: 5m
+        annotations:
+          summary: 1 request in 20 takes over {{ $value | humanizeDuration }}
+
+      - alert: DatabaseConnectionsUsedUp
+        expr: db_client_connection_pending_requests > 0
+        for: 5m
+        annotations:
+          summary: "{{ $value }} queries are waiting for a database connection"
+
+      # On Dec 17, 2026 a full disk kept the server busy for hours.
+      - alert: DiskFillingUp
+        expr: >
+          system_filesystem_usage{state="free"}
+          / ignoring(state) (system_filesystem_usage{state="free"} + ignoring(state) system_filesystem_usage{state="used"})
+          < 0.15
+        for: 10m
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the server's disk is left"
+
+      - alert: MemoryLow
+        expr: >
+          system_memory_usage{state="free"}
+          / ignoring(state) (system_memory_usage{state="free"} + ignoring(state) system_memory_usage{state="used"})
+          < 0.1
+        for: 15m
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the server's memory is left"
