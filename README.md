@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="apps/client/public/favicon.svg" width="76" alt="Caphne logo" />
+  <img src="apps/client/public/favicon.svg" width="76" alt="Caphene logo" />
 </p>
 
-<h1 align="center">Caphne.co - Study buddy finder</h1>
+<h1 align="center">Caphene - Study buddy finder</h1>
 
 <p align="center">
-  ☕️ <b>We are like Tinder, but for finding study buddies. Come, fill in your profile and we'll connect you with your next best buddies</b> &nbsp;(pronounced <code>caff-nee</code>)
+  ☕️ <b>We are like Tinder, but for finding study buddies. Come, fill in your profile and we'll connect you with your next best buddies</b>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/homepage.png" alt="Caphne StudyBuddy — app preview" width="820" />
+  <img src="docs/homepage.png" alt="Caphene StudyBuddy — app preview" width="820" />
 </p>
 
 ---
@@ -30,7 +30,7 @@
 
 ## Features
 
-Fill in your major, year, goals, and vibe — Caphne matches you with compatible study partners, then lets you chat and meet up.
+Fill in your major, year, goals, and vibe — Caphene matches you with compatible study partners, then lets you chat and meet up.
 
 - **🧐 Smart matching** — paired on major, year, goals, and interests. Not feeling today's matches? Swipe on and reroll.
 - **💬 Real-time chat** — Socket.io messaging with browser push notifications, so you never miss a message.

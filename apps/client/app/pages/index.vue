@@ -143,8 +143,8 @@ onMounted(() => {
             />
 
             <div class="flex items-center gap-3 mb-8">
-              <img src="/favicon.svg" alt="Caphne" class="size-10" />
-              <span class="font-black text-xl tracking-tighter">caphne.</span>
+              <img src="/favicon.svg" alt="Caphene" class="size-10" />
+              <span class="font-black text-xl tracking-tighter">caphene.</span>
             </div>
 
             <h2 class="text-3xl font-black leading-tight mb-3">
@@ -277,7 +277,7 @@ onMounted(() => {
           <p
             class="text-lg font-medium text-muted-foreground leading-relaxed mb-10 max-w-md"
           >
-            Caphne is for the late library nights, the assignments due tomorrow,
+            Caphene is for the late library nights, the assignments due tomorrow,
             and the cafes that stay open past midnight. Don't study alone when
             you don't have to.
           </p>
@@ -464,8 +464,8 @@ onMounted(() => {
           class="flex flex-col md:flex-row justify-between items-center gap-6"
         >
           <div class="flex items-center gap-3">
-            <img src="/favicon.svg" alt="Caphne" class="size-8" />
-            <span class="font-black text-xl tracking-tighter">caphne.</span>
+            <img src="/favicon.svg" alt="Caphene" class="size-8" />
+            <span class="font-black text-xl tracking-tighter">caphene.</span>
             <span class="text-muted-foreground/30 px-2">|</span>
             <span
               class="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em]"
@@ -484,7 +484,7 @@ onMounted(() => {
             <p
               class="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em]"
             >
-              © {{ new Date().getFullYear() }} Caphne
+              © {{ new Date().getFullYear() }} Caphene
             </p>
           </div>
         </div>

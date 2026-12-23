@@ -112,7 +112,7 @@ const vTrack = {
 
 const explainDevice = (e: any, device: string) =>
   e?.name === "NotAllowedError"
-    ? `Caphne can't use your ${device}. Allow it in your browser's site settings.`
+    ? `Caphene can't use your ${device}. Allow it in your browser's site settings.`
     : `Your ${device} didn't start. Check that nothing else is using it.`;
 
 const setMic = async (on: boolean) => {

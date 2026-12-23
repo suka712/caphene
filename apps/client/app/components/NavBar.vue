@@ -31,10 +31,10 @@ const navLinks = [
           <NuxtLink to="/" class="group flex items-center gap-2">
             <img
               src="/favicon.svg"
-              alt="Caphne"
+              alt="Caphene"
               class="size-9 transition-transform group-hover:scale-110 group-hover:rotate-6"
             />
-            <span class="text-xl font-black tracking-tighter">caphne.</span>
+            <span class="text-xl font-black tracking-tighter">caphene.</span>
           </NuxtLink>
         </div>
 

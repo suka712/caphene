@@ -101,7 +101,7 @@ export const useChatNotifications = () => {
         Notification.permission === "granted" &&
         document.hidden
       ) {
-        showBrowserNotification(title, "Open Caphne to join");
+        showBrowserNotification(title, "Open Caphene to join");
       }
     });
 
