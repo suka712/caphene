@@ -158,7 +158,8 @@ deploy:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
-      allow_failure: true
+      # So the pipeline says it is waiting for this job, not "skipped".
+      allow_failure: false
 
 backup-db:
   extends: .deploy
