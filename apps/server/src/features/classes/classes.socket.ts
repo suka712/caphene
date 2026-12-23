@@ -1,5 +1,6 @@
 import type { Server, Socket } from "socket.io";
 import { SocketEvents } from "@caphne/shared/socket-events";
+import { messagesSent } from "../../telemetry/appMetrics.js";
 import {
   createClassMessage,
   getMembership,
@@ -42,6 +43,7 @@ export const registerClassHandlers = (
           return fail("You're not in this class");
         }
         const message = await createClassMessage(classId, userId, trimmed);
+        messagesSent.add(1, { chat: "class" });
         io.to(classRoom(classId)).emit(
           SocketEvents.CLASS_HAS_NEW_MESSAGE,
           message,

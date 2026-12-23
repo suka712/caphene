@@ -14,11 +14,17 @@ import { eq } from "drizzle-orm";
 import { createSocketLimiter } from "../../middleware/rateLimit.js";
 import { SocketEvents } from "@caphne/shared/socket-events";
 import { registerClassHandlers } from "../classes/classes.socket.js";
+import {
+  messagesSent,
+  observeOnlineUsers,
+} from "../../telemetry/appMetrics.js";
 
 let ioInstance: SocketIOServer | null = null;
 
 // Maps userId to Set of socket IDs for online tracking
 const onlineUsers = new Map<number, Set<string>>();
+
+observeOnlineUsers(() => onlineUsers.size);
 
 export function userIsOnline(userId: number) {
   const sockets = onlineUsers.get(userId);
@@ -144,6 +150,7 @@ export function setupSocketIO(httpServer: HttpServer) {
         }
 
         const message = await createMessage(matchId, userId, trimmed);
+        messagesSent.add(1, { chat: "match" });
         io.to(`match:${matchId}`).emit(
           SocketEvents.MATCH_ROOM_HAS_NEW_MESSAGE,
           message,
