@@ -100,7 +100,7 @@ test:
 test-nightly:
   stage: checks
   tags: [ksx]
-  image: golang:1.25
+  image: golang:1.27
   services:
     - name: postgres:17-alpine
       alias: postgres

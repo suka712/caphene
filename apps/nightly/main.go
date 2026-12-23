@@ -19,8 +19,18 @@ func main() {
 
 	date := flag.String("date", "", "day to prepare suggestions for, YYYY-MM-DD (default: the UTC date an hour from now)")
 	apply := flag.Bool("delete", false, "delete old rows instead of only counting them")
+	worker := flag.Bool("worker", false, "stay running and take jobs from a Retsu cluster, which decides when they run")
 	flag.Parse()
 
+	if *worker {
+		if *date != "" {
+			log.Fatal("-date does not go with -worker")
+		}
+		if err := work(*apply); err != nil {
+			log.Fatalf("worker failed: %v", err)
+		}
+		return
+	}
 	if err := run(*date, *apply); err != nil {
 		log.Fatalf("nightly failed: %v", err)
 	}
@@ -29,9 +39,7 @@ func main() {
 func run(date string, apply bool) error {
 	now := time.Now().UTC()
 
-	// The app decides what "today" is by UTC date. Running shortly before
-	// midnight UTC prepares the day that is about to start.
-	day := now.Add(time.Hour).Truncate(24 * time.Hour)
+	day := comingDay(now)
 	if date != "" {
 		parsed, err := time.Parse(time.DateOnly, date)
 		if err != nil {
@@ -45,23 +53,20 @@ func run(date string, apply bool) error {
 		return fmt.Errorf("DATABASE_URL is not set")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-	defer cancel()
-
-	conn, err := pgx.Connect(ctx, url)
-	if err != nil {
-		return fmt.Errorf("connect: %w", err)
-	}
-	defer conn.Close(context.Background())
-
-	// One failing must not stop the other.
-	matchErr := suggestBuddies(ctx, conn, day, now)
-	cleanErr := cleanUp(ctx, conn, now, apply)
-	if matchErr != nil {
-		return fmt.Errorf("suggestions: %w", matchErr)
-	}
-	if cleanErr != nil {
-		return fmt.Errorf("cleanup: %w", cleanErr)
-	}
-	return nil
+	return withDB(context.Background(), url, func(ctx context.Context, conn *pgx.Conn) error {
+		// One failing must not stop the other.
+		matchErr := suggestBuddies(ctx, conn, day, now)
+		cleanErr := cleanUp(ctx, conn, now, apply)
+		if matchErr != nil {
+			return fmt.Errorf("suggestions: %w", matchErr)
+		}
+		if cleanErr != nil {
+			return fmt.Errorf("cleanup: %w", cleanErr)
+		}
+		return nil
+	})
 }
+
+// comingDay is the day to prepare for. The app decides what "today" is by UTC
+// date, so running shortly before midnight UTC prepares the day about to start.
+func comingDay(now time.Time) time.Time { return now.Add(time.Hour).Truncate(24 * time.Hour) }

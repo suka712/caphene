@@ -1,0 +1,20 @@
+[Unit]
+Description=Caphene nightly jobs, scheduled by Retsu
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=ubuntu
+# RETSU_ADDRS, RETSU_CA and RETSU_TOKEN; owned by root, mode 600.
+EnvironmentFile=/etc/caphne-nightly/retsu.env
+# Add -delete at the end to really delete old rows; without it they're counted.
+ExecStart=/bin/sh -c 'DATABASE_URL="$(aws ssm get-parameter --region ap-southeast-1 --name /caphne/prod/DATABASE_URL --with-decryption --query Parameter.Value --output text)" exec /usr/local/bin/caphne-nightly -worker'
+Restart=always
+RestartSec=30
+# The API shares this small server, so stay out of its way.
+Nice=10
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
