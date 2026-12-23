@@ -5,6 +5,10 @@
 #   deploy-frontend  ← deploy-frontend.yml  (build + S3 sync + CF invalidate, on main)
 #   deploy-backend   ← deploy-backend.yml   (SSM redeploy on the EC2, on main)
 #
+# The checks run on our own runner (tag ksx, a home server), which takes only
+# jobs with its tag. Jobs that use AWS don't have the tag, so their tokens
+# never reach it.
+#
 # All AWS access uses GitLab OIDC → assumes the ci-deploy role. Requires the
 # AWS_ROLE_ARN CI/CD variable (unprotected).
 
@@ -40,6 +44,7 @@ workflow:
 # Node checks (mirror of .github/workflows/pr-checks.yml)
 # ---------------------------------------------------------------------------
 .node:
+  tags: [ksx]
   image: node:24-slim
   before_script:
     - npm install -g pnpm@10
@@ -94,6 +99,7 @@ test:
 # The Go nightly job (apps/nightly). Its tests apply the server's migrations.
 test-nightly:
   stage: checks
+  tags: [ksx]
   image: golang:1.25
   services:
     - name: postgres:17-alpine
