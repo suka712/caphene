@@ -1,25 +1,23 @@
-# GitLab CI — mirrors the GitHub Actions workflows.
-#   checks           ← pr-checks.yml        (lint + build, on MRs)
-#   plan             ← pr-infra-plan.yml    (terraform plan, on MRs touching infra/**)
-#   apply            ← apply-infra.yml      (terraform apply, manual, on main)
-#   deploy-frontend  ← deploy-frontend.yml  (build + S3 sync + CF invalidate, on main)
-#   deploy-backend   ← deploy-backend.yml   (SSM redeploy on the EC2, on main)
+# GitLab CI. Everything runs on our own runners on ksx, a home server.
 #
-# The checks run on our own runner (tag ksx, a home server), which takes only
-# jobs with its tag. Jobs that use AWS don't have the tag, so their tokens
-# never reach it.
+# Merge requests: lint, builds, tests, and a Terraform syntax check. No AWS access.
+# main:           nothing goes live by itself. Start the `deploy` job, and it backs up
+#                 the database, migrates it, restarts the API, then publishes the site.
 #
-# All AWS access uses GitLab OIDC → assumes the ci-deploy role. Requires the
-# AWS_ROLE_ARN CI/CD variable (unprotected).
+# A deploy puts everything on main live, so skipping one leaves nothing behind.
+# To roll back the code, start `deploy` on a pipeline of a new commit that reverts it;
+# the backup is in the S3 bucket caphene-db-backups-387219500825 for 30 days.
+#
+# Runners: `ksx` runs the checks of any branch. `ksx-deploy` takes only jobs from main.
+#
+# AWS access uses GitLab OIDC → the ci-deploy role (AWS_ROLE_ARN CI/CD variable), which
+# trusts only main and can only deploy. Terraform is applied by hand, by an admin.
 
 stages:
   - checks
-  - plan
-  - apply
   - deploy
 
-# Run pipelines for merge requests and for the default branch. MR pipelines
-# carry the checks + terraform plan; main pipelines carry apply + deploys.
+# Merge request pipelines carry the checks; main pipelines carry the deploy.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -41,7 +39,7 @@ workflow:
       aud: https://gitlab.com
 
 # ---------------------------------------------------------------------------
-# Node checks (mirror of .github/workflows/pr-checks.yml)
+# Node checks
 # ---------------------------------------------------------------------------
 .node:
   tags: [ksx]
@@ -120,68 +118,137 @@ test-nightly:
         - apps/nightly/**/*
         - apps/server/src/db/migrations/**/*
 
-# ---------------------------------------------------------------------------
-# Terraform (mirror of apply-infra.yml + pr-infra-plan.yml)
-# ---------------------------------------------------------------------------
-.terraform:
-  extends: .aws-oidc
+# The Terraform is well formed. Needs no AWS account.
+terraform:
+  stage: checks
+  tags: [ksx]
   image:
     name: hashicorp/terraform:1.15.6
     entrypoint: [""]
-  before_script:
-    - echo "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
-    - cd infra
-    - terraform init -input=false
-
-tf-plan:
-  stage: plan
-  extends: .terraform
   script:
-    - apk add --no-cache jq
-    - terraform plan -input=false -out=plan.tfplan
-    # Convert the plan into the JSON summary GitLab renders in the MR widget.
-    - terraform show -json plan.tfplan > plan.show.json
-    - |
-      jq -r '([.resource_changes[]?.change.actions?] | flatten)
-        | {"create": (map(select(.=="create")) | length),
-           "update": (map(select(.=="update")) | length),
-           "delete": (map(select(.=="delete")) | length)}' plan.show.json > plan.json
-  artifacts:
-    paths:
-      - infra/plan.tfplan
-    reports:
-      terraform: infra/plan.json
+    - cd infra
+    - terraform fmt -check -recursive -diff
+    - terraform init -backend=false -input=false
+    - terraform validate
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
         - infra/**/*
 
-tf-apply:
-  stage: apply
-  extends: .terraform
-  # Manual gate = the GitHub `environment: production` approval. Protect the
-  # `production` environment in Settings → CI/CD → Environments to require an
-  # approver before this can run.
-  environment:
-    name: production
-  script:
-    - terraform plan -input=false -out=plan.tfplan
-    - terraform apply -input=false plan.tfplan
+# ---------------------------------------------------------------------------
+# Deploy: one click, then each job starts when the one before it succeeds.
+# A failure stops the rest. resource_group = one deploy at a time.
+# ---------------------------------------------------------------------------
+.deploy:
+  extends: .aws-oidc
+  stage: deploy
+  tags: [ksx-deploy]
+  resource_group: production
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes:
-        - infra/**/*
-      when: manual
 
-# ---------------------------------------------------------------------------
-# App deploys (mirror of deploy-frontend.yml + deploy-backend.yml)
-# resource_group = the GitHub `concurrency` group: one deploy at a time.
-# ---------------------------------------------------------------------------
-deploy-frontend:
+deploy:
   stage: deploy
-  extends: .aws-oidc
+  tags: [ksx-deploy]
+  image: alpine:3.22
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - echo "Deploying $CI_COMMIT_SHORT_SHA"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+
+backup-db:
+  extends: .deploy
+  needs: ["deploy"]
+  # pg_dump must not be older than the database.
+  image: postgres:18-alpine
+  before_script:
+    - echo "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+    - apk add --no-cache aws-cli
+  script:
+    - DATABASE_URL=$(aws ssm get-parameter --name /caphne/prod/DATABASE_URL --with-decryption --query Parameter.Value --output text)
+    - pg_dump --format=custom --no-owner --file=/tmp/db.dump "$DATABASE_URL"
+    # A dump that can't be read back stops the deploy.
+    - pg_restore --list /tmp/db.dump | grep -c 'TABLE DATA'
+    - aws s3 cp --only-show-errors /tmp/db.dump "s3://caphene-db-backups-387219500825/$(date -u +%Y%m%dT%H%M%SZ)-before-$CI_COMMIT_SHORT_SHA.dump"
+
+migrate-db:
+  extends: .deploy
+  needs: ["backup-db"]
   image: node:24-slim
-  resource_group: deploy-frontend
+  before_script:
+    - echo "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+    - apt-get update -qq && apt-get install -y -qq awscli
+    - npm install -g pnpm@10
+    - pnpm install --frozen-lockfile
+  script:
+    - export DATABASE_URL=$(aws ssm get-parameter --name /caphne/prod/DATABASE_URL --with-decryption --query Parameter.Value --output text)
+    - pnpm --filter server db:migrate
+
+deploy-backend:
+  extends: .deploy
+  needs: ["migrate-db"]
+  image:
+    name: amazon/aws-cli:latest
+    entrypoint: [""]
+  environment:
+    name: production-api
+    url: https://api.caphene.space/health
+  before_script:
+    - echo "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+  script:
+    - |
+      ID=$(aws ec2 describe-instances \
+        --filters "Name=tag:Name,Values=caphne-prod-v6" \
+                  "Name=instance-state-name,Values=running" \
+        --query 'Reservations[].Instances[].InstanceId | [0]' --output text)
+      echo "Instance: $ID"
+    - |
+      cat > /tmp/deploy.json <<JSON
+      {"commands": [
+        "set -eux",
+        "cd /opt/caphne",
+        "sudo -u ubuntu git fetch origin main",
+        "sudo -u ubuntu git reset --hard $CI_COMMIT_SHA",
+        "sudo -u ubuntu pnpm install --frozen-lockfile",
+        "sudo -u ubuntu pnpm --filter server build",
+        "systemctl restart caphne",
+        "sleep 3",
+        "systemctl is-active caphne",
+        "for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://localhost:8080/health && exit 0; sleep 2; done; journalctl -u caphne -n 50 --no-pager; exit 1"
+      ]}
+      JSON
+      CMD=$(aws ssm send-command \
+        --instance-ids "$ID" \
+        --document-name "AWS-RunShellScript" \
+        --comment "Deploy $CI_COMMIT_SHORT_SHA" \
+        --parameters file:///tmp/deploy.json \
+        --query 'Command.CommandId' --output text)
+      echo "Command: $CMD"
+    # The server is small: installing and building can take minutes.
+    - |
+      for i in $(seq 120); do
+        sleep 5
+        STATUS=$(aws ssm get-command-invocation --command-id "$CMD" --instance-id "$ID" \
+          --query Status --output text)
+        case "$STATUS" in Pending|InProgress|Delayed) ;; *) break ;; esac
+      done
+      aws ssm get-command-invocation --command-id "$CMD" --instance-id "$ID" \
+        --query '{Status:Status,Stdout:StandardOutputContent,Stderr:StandardErrorContent}' \
+        --output json
+      echo "Final status: $STATUS"
+      test "$STATUS" = "Success"
+
+deploy-frontend:
+  extends: .deploy
+  needs: ["deploy-backend"]
+  image: node:24-slim
+  environment:
+    name: production
+    url: https://caphene.space
   variables:
     NUXT_PUBLIC_API_BASE: https://api.caphene.space
   before_script:
@@ -199,76 +266,3 @@ deploy-frontend:
       echo "Invalidation: $INV"
       aws cloudfront wait invalidation-completed \
         --distribution-id E2NI2OUQXGO5W8 --id "$INV"
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes:
-        - apps/client/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
-
-migrate-db:
-  stage: deploy
-  extends: .aws-oidc
-  image:
-    name: node:24-slim
-  resource_group: deploy-backend
-  before_script:
-    - echo "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
-    - apt-get update -qq && apt-get install -y -qq awscli
-    - npm install -g pnpm@10
-    - pnpm install --frozen-lockfile
-  script:
-    - export DATABASE_URL=$(aws ssm get-parameter --name /caphne/prod/DATABASE_URL --with-decryption --query Parameter.Value --output text)
-    - pnpm --filter server db:migrate
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes:
-        - apps/server/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
-
-deploy-backend:
-  stage: deploy
-  extends: .aws-oidc
-  needs: ["migrate-db"]
-  image:
-    name: amazon/aws-cli:latest
-    entrypoint: [""]
-  resource_group: deploy-backend
-  before_script:
-    - echo "$GITLAB_OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
-  script:
-    - |
-      ID=$(aws ec2 describe-instances \
-        --filters "Name=tag:Name,Values=caphne-prod-v6" \
-                  "Name=instance-state-name,Values=running" \
-        --query 'Reservations[].Instances[].InstanceId | [0]' --output text)
-      echo "Instance: $ID"
-    # NOTE: this does `git reset --hard origin/main` on the EC2. The instance's
-    # `origin` remote MUST point at GitLab (the source of truth). With the
-    # GitLab-web-merge + dual-push topology, GitHub lags after a web merge, so
-    # if the EC2 still pulls GitHub it can deploy STALE code. Verify/repoint.
-    - |
-      CMD=$(aws ssm send-command \
-        --instance-ids "$ID" \
-        --document-name "AWS-RunShellScript" \
-        --comment "Deploy $CI_COMMIT_SHORT_SHA" \
-        --parameters 'commands=["set -eux","cd /opt/caphne","sudo -u ubuntu git fetch --all","sudo -u ubuntu git reset --hard origin/main","sudo -u ubuntu pnpm install --frozen-lockfile","sudo -u ubuntu pnpm --filter server build","sudo systemctl restart caphne","sleep 3","systemctl is-active caphne","for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://localhost:8080/health && exit 0; sleep 2; done; journalctl -u caphne -n 50 --no-pager; exit 1"]' \
-        --query 'Command.CommandId' --output text)
-      echo "Command: $CMD"
-    - aws ssm wait command-executed --command-id "$CMD" --instance-id "$ID" || true
-    - |
-      aws ssm get-command-invocation --command-id "$CMD" --instance-id "$ID" \
-        --query '{Status:Status,Stdout:StandardOutputContent,Stderr:StandardErrorContent}' \
-        --output json
-    - |
-      STATUS=$(aws ssm get-command-invocation --command-id "$CMD" --instance-id "$ID" \
-        --query 'Status' --output text)
-      echo "Final status: $STATUS"
-      test "$STATUS" = "Success"
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes:
-        - apps/server/**/*
-        - packages/shared/**/*
-        - pnpm-lock.yaml
