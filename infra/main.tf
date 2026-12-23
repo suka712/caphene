@@ -1,7 +1,8 @@
 module "dns" {
   source = "./modules/dns"
 
-  zone_name = "caphne.co"
+  zone_name     = "caphne.co"
+  new_zone_name = "caphene.space"
 
   providers = {
     aws           = aws
@@ -21,10 +22,12 @@ module "frontend" {
 module "backend" {
   source = "./modules/backend"
 
-  domain_name  = "caphne.co"
-  zone_id      = module.dns.zone_id
-  api_cert_arn = module.dns.api_cert_arn
-  instance_ami = "ami-0b605d0e1f3fc1fa8"
+  domain_name     = "caphne.co"
+  zone_id         = module.dns.zone_id
+  new_domain_name = "caphene.space"
+  new_zone_id     = module.dns.new_zone_id
+  api_cert_arn    = module.dns.api_cert_arn
+  instance_ami    = "ami-0b605d0e1f3fc1fa8"
 }
 
 module "cicd" {
@@ -42,4 +45,9 @@ module "cicd" {
 output "ci_deploy_role_arn" {
   description = "Role ARN assumed by CI via OIDC — set as AWS_ROLE_ARN in GitLab CI/CD variables"
   value       = module.cicd.deploy_role_arn
+}
+
+output "new_name_servers" {
+  description = "Set these as caphene.space's nameservers at P.A Viet Nam"
+  value       = module.dns.new_name_servers
 }
