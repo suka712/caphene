@@ -182,17 +182,16 @@ resource "aws_instance" "this" {
   associate_public_ip_address = false
   ipv6_address_count          = 1
 
-  # DR only: ignore_changes on user_data below means this never touches the
-  # live instance. It only runs if this resource is ever replaced from
-  # scratch, so a fresh box still boots with a working local Redis.
+  # Only a new instance runs this: ignore_changes below keeps it off the live one.
+  # Afterwards, start `deploy` in the pipeline of main, and join the private
+  # network by hand (infra/server/README.md).
   user_data = <<-EOF
     #!/bin/bash
     set -eux
     apt-get update -qq
-    apt-get install -y redis-server
-    sed -i "s/^bind .*/bind 127.0.0.1 -::1/" /etc/redis/redis.conf
-    sed -i "s/^supervised .*/supervised systemd/" /etc/redis/redis.conf
-    systemctl enable --now redis-server
+    apt-get install -y -qq git
+    git clone https://gitlab.com/nauri/caphne-studybuddy.git /opt/caphne
+    /opt/caphne/infra/server/setup.sh
   EOF
 
   metadata_options {
@@ -223,7 +222,9 @@ locals {
     "CLIENT_URL",
     "GITHUB_CLIENT_ID",
     "GOOGLE_CLIENT_ID",
+    "METRICS_PORT",
     "NODE_ENV",
+    "OTEL_EXPORTER_OTLP_ENDPOINT",
     "PORT",
     "REDIS_URL",
     "SERVER_URL",

@@ -1,0 +1,22 @@
+[Unit]
+Description=Caphne backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/caphne/apps/server
+# The server has no IPv4 internet, and the default AWS endpoints are IPv4 only.
+Environment=AWS_USE_DUALSTACK_ENDPOINT=true
+# The first line writes the file that the second one reads. The "-" lets it be
+# missing until then: without it, a new server never starts.
+ExecStartPre=+/usr/local/bin/caphne-load-env.sh
+EnvironmentFile=-/etc/caphne.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target
