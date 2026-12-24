@@ -1,0 +1,11 @@
+// What the live server compiles with. It has 400 MB of memory, and loading every
+// library's types takes more than Node allows there. CI does the type check, and
+// checks that this gives the same files as the normal build.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noCheck": true,
+    "noResolve": true,
+    "types": []
+  }
+}

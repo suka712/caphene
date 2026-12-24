@@ -63,7 +63,7 @@ fi
 chown -R ubuntu:ubuntu /opt/caphne
 cd /opt/caphne
 sudo -u ubuntu --preserve-env=COREPACK_ENABLE_DOWNLOAD_PROMPT pnpm install --frozen-lockfile
-sudo -u ubuntu --preserve-env=COREPACK_ENABLE_DOWNLOAD_PROMPT pnpm --filter server build
+sudo -u ubuntu --preserve-env=COREPACK_ENABLE_DOWNLOAD_PROMPT pnpm --filter server build:deploy
 
 install -m 755 infra/server/caphne-load-env.sh /usr/local/bin/caphne-load-env.sh
 install -m 644 infra/server/caphne.service /etc/systemd/system/caphne.service

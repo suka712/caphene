@@ -76,6 +76,11 @@ build-server:
   extends: .node
   script:
     - pnpm --filter server build
+    # The live server has little memory, so it compiles without the type check.
+    # That has to fit in far less than it has, and give the same files.
+    - mv apps/server/dist /tmp/full
+    - NODE_OPTIONS=--max-old-space-size=128 pnpm --filter server build:deploy
+    - diff -r /tmp/full apps/server/dist
 
 test:
   stage: checks
@@ -231,7 +236,7 @@ deploy-backend:
         "sudo -u ubuntu git fetch origin main",
         "sudo -u ubuntu git reset --hard $CI_COMMIT_SHA",
         "sudo -u ubuntu pnpm install --frozen-lockfile",
-        "sudo -u ubuntu pnpm --filter server build",
+        "sudo -u ubuntu pnpm --filter server build:deploy",
         "systemctl restart caphne",
         "sleep 3",
         "systemctl is-active caphne",
