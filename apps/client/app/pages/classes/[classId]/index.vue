@@ -187,6 +187,16 @@ onUnmounted(() => {
 });
 
 // ---- Sessions ----
+const { callsEnabled } = useCalls();
+const now = ref(new Date());
+let clock: ReturnType<typeof setInterval> | undefined;
+onMounted(() => (clock = setInterval(() => (now.value = new Date()), 15_000)));
+onUnmounted(() => clearInterval(clock));
+
+const sessions = computed(() =>
+  (detail.value?.sessions ?? []).filter((s) => !sessionHasEnded(s, now.value)),
+);
+
 const isPlanning = ref(false);
 const isSavingSession = ref(false);
 const sessionErrors = ref<Record<string, string>>({});
@@ -629,21 +639,21 @@ const askToLeave = () => {
       </form>
 
       <p
-        v-if="detail && detail.sessions.length === 0 && !isPlanning"
+        v-if="detail && sessions.length === 0 && !isPlanning"
         class="py-8 text-center text-sm font-bold text-muted-foreground"
       >
         Nothing planned yet.
       </p>
 
       <div
-        v-for="session in detail?.sessions"
+        v-for="session in sessions"
         :key="session.id"
         class="p-4 rounded-xl bg-secondary/50 border border-primary/10 flex items-start gap-3"
       >
         <div class="min-w-0 flex-1">
           <p class="text-xs font-black text-primary flex items-center gap-1.5">
             <Icon name="lucide:calendar" size="13" class="text-accent" />
-            {{ formatSessionStart(session.startsAt) }} ·
+            {{ formatSessionStart(session.startsAt, now) }} ·
             {{ formatDuration(session.durationMinutes) }}
           </p>
           <p class="text-sm font-black text-primary mt-1 wrap-break-word">
@@ -654,6 +664,19 @@ const askToLeave = () => {
             {{ session.createdBy === myId ? "you" : nameOf(session.createdBy) }}
           </p>
         </div>
+        <Button
+          v-if="callsEnabled && sessionIsOpen(session, now)"
+          as-child
+          class="rounded-xl h-9 px-4 font-black shrink-0"
+        >
+          <NuxtLink
+            :to="`/call/class/${classId}`"
+            :aria-label="`Join ${session.title}`"
+          >
+            <Icon name="lucide:video" size="16" class="text-accent" />
+            Join
+          </NuxtLink>
+        </Button>
         <Button
           v-if="isOwner || session.createdBy === myId"
           variant="ghost"

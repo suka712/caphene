@@ -4,6 +4,8 @@ import {
   defaultSessionStart,
   formatDuration,
   formatSessionStart,
+  sessionHasEnded,
+  sessionIsOpen,
 } from "../app/utils/sessionTime.ts";
 
 const now = new Date(2026, 11, 31, 13, 10);
@@ -28,4 +30,17 @@ test("the suggested start is a half hour, at least 30 minutes away", () => {
   assert.equal(suggest(13, 10), "2026-12-31T14:00");
   assert.equal(suggest(13, 45), "2026-12-31T14:30");
   assert.equal(suggest(23, 20), "2027-01-01T00:00");
+});
+
+test("a session can be joined from 10 minutes before it starts until it ends", () => {
+  const session = { startsAt: at(2026, 11, 31, 14, 0), durationMinutes: 90 };
+  const open = (h: number, m: number) =>
+    sessionIsOpen(session, new Date(2026, 11, 31, h, m));
+  assert.deepEqual(
+    [open(13, 49), open(13, 50), open(14, 0), open(15, 29), open(15, 30)],
+    [false, true, true, true, false],
+  );
+  const ended = (h: number, m: number) =>
+    sessionHasEnded(session, new Date(2026, 11, 31, h, m));
+  assert.deepEqual([ended(13, 0), ended(15, 29), ended(15, 30)], [false, false, true]);
 });

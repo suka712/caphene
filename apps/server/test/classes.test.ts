@@ -300,8 +300,8 @@ test("messages reach members live, count as unread, and page back", async () => 
   const message = await arrives;
   await quiet;
   assert.deepEqual(
-    [message.classId, message.senderId, message.senderName, message.content],
-    [id, owner, `User ${owner}`, "hi"],
+    [message.classId, message.className, message.senderId, message.senderName, message.content],
+    [id, fields.name, owner, `User ${owner}`, "hi"],
   );
   assert.deepEqual([await unread(owner), await unread(user)], [0, 1]);
 
@@ -392,6 +392,40 @@ test("study sessions: plan, list in order, cancel", async () => {
   assert.equal((await cancel(user, soon.body.id)).status, 200);
   assert.equal((await cancel(owner, later.body.id)).status, 200);
   assert.deepEqual(await titles(), ["Running"]);
+});
+
+test("a new session is announced to the other members only", async () => {
+  const { owner, id } = await newClass();
+  const [member, removed] = [
+    await createUserWithProfile(),
+    await createUserWithProfile(),
+  ];
+  await join(member, id);
+  await join(removed, id);
+  const planner = await connect(owner);
+  const told = await connect(member);
+  const gone = await connect(removed);
+  await request(owner, "DELETE", `/classes/${id}/members/${removed}`);
+
+  const quiet = Promise.all([
+    nothing(planner, SocketEvents.CLASS_SESSION_PLANNED),
+    nothing(gone, SocketEvents.CLASS_SESSION_PLANNED),
+  ]);
+  const arrives = next(told, SocketEvents.CLASS_SESSION_PLANNED);
+  const startsAt = new Date(Date.now() + 3600_000).toISOString();
+  await request(owner, "POST", `/classes/${id}/sessions`, {
+    title: " Mock exam ",
+    startsAt,
+    durationMinutes: 60,
+  });
+
+  assert.deepEqual(await arrives, {
+    classId: id,
+    className: fields.name,
+    title: "Mock exam",
+    startsAt,
+  });
+  await quiet;
 });
 
 test("many requests at once can't get past the limits", async () => {

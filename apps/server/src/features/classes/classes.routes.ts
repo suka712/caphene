@@ -244,6 +244,15 @@ classesRouter.post(
         .json({ message: "This class has too many upcoming sessions" });
     }
     announceChange(classId);
+    getIO()
+      .to(classRoom(classId))
+      .except(`user:${req.user!.id}`)
+      .emit(SocketEvents.CLASS_SESSION_PLANNED, {
+        classId,
+        className: created.className,
+        title: created.title,
+        startsAt: created.startsAt,
+      });
     res.status(201).json({ id: created.id });
   },
 );

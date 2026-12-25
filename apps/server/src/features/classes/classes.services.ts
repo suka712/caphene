@@ -389,10 +389,11 @@ export const createClassMessage = async (
     .values({ classId, senderId, content })
     .returning({ id: classMessages.id });
 
-  await db
+  const [updated] = await db
     .update(classes)
     .set({ lastMessageAt: new Date() })
-    .where(eq(classes.id, classId));
+    .where(eq(classes.id, classId))
+    .returning({ className: classes.name });
 
   const [message] = await db
     .select(messageFields)
@@ -400,7 +401,7 @@ export const createClassMessage = async (
     .innerJoin(profiles, eq(profiles.userId, classMessages.senderId))
     .where(eq(classMessages.id, created!.id));
 
-  return message!;
+  return { ...message!, ...updated! };
 };
 
 export const markClassRead = async (classId: number, userId: number) => {
@@ -424,8 +425,8 @@ export const createSession = async (
 ) =>
   db.transaction(async (tx) => {
     // Locks the class so that requests sent together are counted one by one.
-    await tx
-      .select({ id: classes.id })
+    const [found] = await tx
+      .select({ className: classes.name })
       .from(classes)
       .where(eq(classes.id, classId))
       .for("no key update");
@@ -448,7 +449,7 @@ export const createSession = async (
       })
       .returning();
 
-    return created!;
+    return { ...created!, ...found! };
   });
 
 // The person who planned a session, or the class owner, can cancel it.
