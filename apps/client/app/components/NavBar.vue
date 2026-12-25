@@ -3,13 +3,6 @@ import { useScrollNavbar } from "./../composables/useScrollNavbar";
 
 const { showNavbar } = useScrollNavbar();
 const mobileMenuOpen = ref(false);
-
-const navLinks = [
-  { label: "Stories", to: "/stories" },
-  { label: "Events", to: "/events" },
-  { label: "Friends", to: "/friends" },
-  { label: "Support", to: "/support" },
-];
 </script>
 
 <template>
@@ -35,20 +28,6 @@ const navLinks = [
               class="size-9 transition-transform group-hover:scale-110 group-hover:rotate-6"
             />
             <span class="text-xl font-black tracking-tighter">caphene.</span>
-          </NuxtLink>
-        </div>
-
-        <!-- Desktop Nav -->
-        <div
-          class="hidden md:flex items-center gap-1 bg-primary/5 p-1 rounded-2xl border border-primary/10"
-        >
-          <NuxtLink v-for="link in navLinks" :key="link.to" :to="link.to">
-            <Button
-              variant="ghost"
-              class="rounded-xl px-5 h-9 text-sm font-extrabold hover:bg-primary hover:text-primary-foreground transition-all duration-300"
-            >
-              {{ link.label }}
-            </Button>
           </NuxtLink>
         </div>
 
@@ -120,21 +99,6 @@ const navLinks = [
         <div
           class="bg-card border rounded-[2.5rem] p-6 flex flex-col gap-2 shadow-2xl"
         >
-          <NuxtLink
-            v-for="link in navLinks"
-            :key="link.to"
-            :to="link.to"
-            class="w-full"
-            @click="mobileMenuOpen = false"
-          >
-            <Button
-              variant="ghost"
-              class="w-full justify-start h-14 text-lg font-black rounded-xl px-6"
-            >
-              {{ link.label }}
-            </Button>
-          </NuxtLink>
-          <div class="h-px bg-primary/10 my-4" />
           <div class="flex items-center justify-between px-6 mb-4">
             <span
               class="text-sm font-black uppercase tracking-widest text-muted-foreground"

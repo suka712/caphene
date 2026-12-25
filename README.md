@@ -2,18 +2,18 @@
   <img src="apps/client/public/favicon.svg" width="76" alt="Caphene logo" />
 </p>
 
-<h1 align="center">Caphene - Study buddy finder</h1>
+<h1 align="center">Caphene - Study together</h1>
 
 <p align="center">
-  ☕️ <b>We are like Tinder, but for finding study buddies. Come, fill in your profile and we'll connect you with your next best buddies</b>
+  ☕️ <b>Start a class with your friends, plan study sessions, and join them on a call. No group yet? We'll help you find a study buddy</b>
 </p>
 
 <p align="center">
-  <a href="https://caphene.space"><b>caphene.space</b></a> — live, with 300+ students across FPT University campuses
+  <a href="https://caphene.space"><b>caphene.space</b></a> — live, with 300+ sign-ups from students across FPT University campuses
 </p>
 
 <p align="center">
-  <img src="docs/homepage.png" alt="Caphene StudyBuddy — app preview" width="820" />
+  <img src="docs/classes.png" alt="A class in Caphene: the group chat, and its study sessions" width="820" />
 </p>
 
 ---
@@ -30,16 +30,14 @@
 
 ## Features
 
-Fill in your major, year, goals, and vibe — Caphene matches you with compatible study partners, then lets you chat and meet up.
-
-- **🧐 Smart matching** — paired on major, year, goals, and interests. Not feeling today's matches? Swipe on and reroll.
-- **💬 Real-time chat** — Socket.io messaging with browser push notifications, so you never miss a message.
-- **🎓 Classes** — create or join a class, chat with the group, plan study sessions, and invite friends with a link.
-- **📹 Calls** — voice, video and screen sharing, in a class or one to one.
+- **🎓 Classes** — create one for a course, an exam or a project, open to everyone or by invite link. Every class has its own group chat.
+- **🗓️ Study sessions** — plan one, and the class sees when it starts. Join its call right from the session.
+- **📹 Calls** — voice, video and screen sharing for up to 12 people, in a class or one to one.
+- **🧐 Study buddies** — daily suggestions based on your classes, major, goals and interests. Swipe, match and chat.
 - **🧭 Discover** — browse a directory of students who've opted their profile public.
-- **🙋 Your profile, your control** — create and edit your profile as you evolve, find your study partners.
+- **🔔 Alerts** — messages, new sessions and calls, while Caphene is open in a tab.
 
-Sign up with email, Google, or GitHub at **[caphene.space](https://caphene.space)**.
+Sign in with Google or GitHub at **[caphene.space](https://caphene.space)**.
 
 ---
 
@@ -50,7 +48,7 @@ Sign up with email, Google, or GitHub at **[caphene.space](https://caphene.space
 | **Frontend** | Nuxt 4, Vue 3, shadcn-vue, Tailwind CSS |
 | **Backend** | Express, Socket.io |
 | **Database** | PostgreSQL + Drizzle ORM |
-| **Auth** | Email (Resend) + OAuth (Google, GitHub) |
+| **Auth** | OAuth (Google, GitHub) |
 | **Infra** | Terraform on AWS · CI/CD with GitLab CI |
 | **Monitoring** | OpenTelemetry, Prometheus, Tempo, Grafana |
 | **Tooling** | pnpm workspaces, TypeScript end to end |
@@ -71,7 +69,7 @@ infra/        Terraform for AWS, and the server's setup
 ops/          monitoring: metrics, traces, alerts and the dashboard
 ```
 
-Client is Nuxt 4 with SSR on the landing page.
+Client is Nuxt 4, generated as a static site.
 Server is Express + Socket.io.
 Database is PostgreSQL + Drizzle ORM.
 Types and contracts are shared in `packages/`.

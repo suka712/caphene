@@ -61,6 +61,14 @@ watch(
       class="mt-5 shrink-0 bg-card border shadow-sm rounded-full px-6 py-2 pt-3.5 flex items-center gap-6"
     >
       <NuxtLink
+        to="/classes"
+        aria-label="Classes"
+        class="text-primary/40 hover:text-primary transition-colors"
+        active-class="!text-primary"
+      >
+        <Icon name="lucide:graduation-cap" size="22" />
+      </NuxtLink>
+      <NuxtLink
         to="/discover"
         class="text-primary/40 hover:text-primary transition-colors"
         active-class="!text-primary"
@@ -73,14 +81,6 @@ watch(
         active-class="!text-primary"
       >
         <Icon name="lucide:heart-handshake" size="22" />
-      </NuxtLink>
-      <NuxtLink
-        to="/classes"
-        aria-label="Classes"
-        class="text-primary/40 hover:text-primary transition-colors"
-        active-class="!text-primary"
-      >
-        <Icon name="lucide:graduation-cap" size="22" />
       </NuxtLink>
       <NuxtLink
         to="/chat"

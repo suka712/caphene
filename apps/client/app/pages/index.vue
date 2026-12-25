@@ -25,7 +25,11 @@ async function submitEmail() {
     });
     message.value = "You're on the list!";
     email.value = "";
-  } catch {
+  } catch (e: any) {
+    if (e?.statusCode === 409) {
+      message.value = "You're already on the list.";
+      return;
+    }
     isError.value = true;
     message.value = "Something went wrong. Please try again.";
   } finally {
@@ -33,11 +37,31 @@ async function submitEmail() {
   }
 }
 
+const classSteps = [
+  {
+    icon: "lucide:graduation-cap",
+    title: "Create a class",
+    text: "For a course, an exam or a group project. Open to everyone, or only to people with the link.",
+  },
+  {
+    icon: "lucide:link",
+    title: "Invite your friends",
+    text: "Send one link. Once they've signed up, it takes them straight to your class.",
+  },
+  {
+    icon: "lucide:calendar",
+    title: "Plan a session",
+    text: "Pick a time and a topic, and the whole class sees it.",
+  },
+];
+
+const classesRef = ref<HTMLElement>();
 const vibeRef = ref<HTMLElement>();
 const signupRef = ref<HTMLElement>();
 const pairsRef = ref<HTMLElement>();
 
 const revealed = reactive({
+  classes: false,
   vibe: false,
   signup: false,
   pairs: false,
@@ -53,6 +77,7 @@ onMounted(() => {
     el: HTMLElement | undefined;
     key: keyof typeof revealed;
   }[] = [
+    { el: classesRef.value, key: "classes" },
     { el: vibeRef.value, key: "vibe" },
     { el: signupRef.value, key: "signup" },
     { el: pairsRef.value, key: "pairs" },
@@ -100,8 +125,8 @@ onMounted(() => {
           <p
             class="text-xl font-medium text-muted-foreground leading-relaxed max-w-md animate-in fade-in slide-in-from-bottom-12 duration-1000 delay-200"
           >
-            A studybuddy app for students in Saigon. Cram for midterms, crack
-            problem sets, and survive group projects together.
+            Start a class with your friends, chat, and plan your study sessions
+            in one place. No group yet? Find a studybuddy in Saigon.
           </p>
 
           <button
@@ -124,9 +149,9 @@ onMounted(() => {
             <p class="text-sm font-bold text-muted-foreground text-left">
               <span
                 class="text-primary underline decoration-accent/30 decoration-2 underline-offset-4"
-                >300+ students</span
+                >300+ sign-ups</span
               >
-              already matched
+              so far
             </p>
           </button>
         </div>
@@ -148,8 +173,8 @@ onMounted(() => {
             </div>
 
             <h2 class="text-3xl font-black leading-tight mb-3">
-              Find your<br />
-              <span class="text-accent">studybuddy</span>.
+              Study<br />
+              <span class="text-accent">together</span>.
             </h2>
             <p
               class="text-sm font-medium text-muted-foreground leading-relaxed mb-8"
@@ -158,8 +183,8 @@ onMounted(() => {
                 Sign in to see the class you've been invited to.
               </template>
               <template v-else>
-                Sign in to start matching with students near you based on your
-                major and goals.
+                Sign in to start a class, invite your friends, or find someone
+                with the same major and goals.
               </template>
             </p>
 
@@ -183,7 +208,7 @@ onMounted(() => {
                     size="16"
                     class="text-accent"
                   />
-                  Find your match
+                  Start studying together
                 </Button>
                 <div class="grid grid-cols-2 gap-2">
                   <Button
@@ -207,13 +232,13 @@ onMounted(() => {
                 <div class="p-4 bg-accent/15 rounded-2xl border border-accent/30">
                   <p class="text-sm font-black text-primary">Welcome back!</p>
                   <p class="text-xs font-bold text-muted-foreground">
-                    You have new matches waiting.
+                    Your classes are where you left them.
                   </p>
                 </div>
-                <NuxtLink to="/profile">
+                <NuxtLink to="/classes">
                   <Button
                     class="w-full h-14 rounded-2xl font-black hover:scale-[1.02] transition-transform"
-                    >Go to Profile</Button
+                    >Go to your classes</Button
                   >
                 </NuxtLink>
               </div>
@@ -234,17 +259,46 @@ onMounted(() => {
             >
               <span>Free to join</span>
               <span class="flex items-center gap-1.5">
-                <Icon
-                  name="lucide:shield-check"
-                  size="12"
-                  class="text-accent"
-                />
-                .edu verified
+                <Icon name="lucide:code" size="12" class="text-accent" />
+                Open source
               </span>
             </div>
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- ── CLASSES ──────────────────────────────────────────── -->
+    <section
+      ref="classesRef"
+      class="max-w-7xl mx-auto px-4 mb-32 md:mb-48 transition-all duration-1000 ease-out"
+      :class="
+        revealed.classes
+          ? 'opacity-100 translate-y-0'
+          : 'opacity-0 translate-y-12'
+      "
+    >
+      <h2 class="text-5xl md:text-6xl font-black leading-[1.05] mb-12">
+        Your class,<br />
+        in <span class="text-accent">one place</span>.
+      </h2>
+      <ol class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+        <li
+          v-for="step in classSteps"
+          :key="step.title"
+          class="p-8 rounded-[2.5rem] bg-secondary/50 border border-primary/10"
+        >
+          <span
+            class="size-12 rounded-2xl bg-accent/20 border border-accent/30 flex items-center justify-center mb-6"
+          >
+            <Icon :name="step.icon" size="22" class="text-primary" />
+          </span>
+          <h3 class="text-2xl font-black mb-3">{{ step.title }}</h3>
+          <p class="text-muted-foreground font-medium leading-relaxed">
+            {{ step.text }}
+          </p>
+        </li>
+      </ol>
     </section>
 
     <!-- ── VIBE test─────────────────────────────────────────────── -->
