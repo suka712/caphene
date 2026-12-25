@@ -72,7 +72,7 @@ systemctl enable caphne
 systemctl restart caphne
 
 for _ in $(seq 30); do
-  if curl -sf http://localhost:8080/health; then
+  if curl -sf http://localhost:8080/health/ready; then
     echo
     tailscale status >/dev/null 2>&1 ||
       echo "Left to do: join the private network, see infra/server/README.md"

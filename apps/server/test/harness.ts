@@ -100,6 +100,9 @@ export const startTestServer = async () => {
     "../src/features/calls/calls.routes.js"
   );
   const { chatRouter } = await import("../src/features/chat/chat.routes.js");
+  const { healthRouter } = await import(
+    "../src/features/health/health.routes.js"
+  );
   const { emailRouter } = await import("../src/features/email/email.routes.js");
   const { setupSocketIO } = await import("../src/features/chat/socket.js");
 
@@ -108,6 +111,7 @@ export const startTestServer = async () => {
   const app = express();
   app.use(express.json());
   app.use(cookieParser());
+  app.use("/health", healthRouter);
   app.use("/profile", profileRouter);
   app.use("/matches", matchesRouter);
   app.use("/chat", chatRouter);

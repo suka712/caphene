@@ -63,6 +63,20 @@ lint:
   script:
     - pnpm -r lint
 
+check-types:
+  stage: checks
+  extends: .node
+  script:
+    - pnpm check-types
+
+# Known security problems in what runs on the live server.
+audit:
+  stage: checks
+  extends: .node
+  script:
+    - pnpm audit --prod --json > audit.json || true # it fails on any problem at all
+    - node scripts/audit-server.mjs < audit.json
+
 build-client:
   stage: checks
   extends: .node
@@ -240,7 +254,7 @@ deploy-backend:
         "systemctl restart caphne",
         "sleep 3",
         "systemctl is-active caphne",
-        "for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://localhost:8080/health && exit 0; sleep 2; done; journalctl -u caphne -n 50 --no-pager; exit 1"
+        "for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://localhost:8080/health/ready && exit 0; sleep 2; done; journalctl -u caphne -n 50 --no-pager; exit 1"
       ]}
       JSON
       CMD=$(aws ssm send-command \
