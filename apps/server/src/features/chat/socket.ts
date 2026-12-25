@@ -12,6 +12,7 @@ import { db } from "../../db/db.js";
 import { users } from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import { createSocketLimiter } from "../../middleware/rateLimit.js";
+import { parseId } from "../../utils/parseId.js";
 import { SocketEvents } from "@caphne/shared/socket-events";
 import { registerClassHandlers } from "../classes/classes.socket.js";
 import {
@@ -79,30 +80,48 @@ export function setupSocketIO(httpServer: HttpServer) {
 
     registerClassHandlers(io, socket, userId, allowMessage);
 
-    socket.on(SocketEvents.USER_JOINS_MATCH_ROOM, async (matchId: number) => {
-      if (typeof matchId !== "number" || isNaN(matchId)) {
-        socket.emit(SocketEvents.ERROR, { message: "Invalid match ID" });
-        return;
-      }
+    const fail = (message: string) =>
+      socket.emit(SocketEvents.ERROR, { message });
 
-      const match = await verifyMatchParticipant(matchId, userId);
-      if (!match) {
-        socket.emit(SocketEvents.ERROR, {
-          message: "Not authorized for this chat",
-        });
-        return;
-      }
+    // Socket.IO doesn't wait for handlers, so an error that escapes one ends the
+    // process for everybody. Every async handler goes through here.
+    const handle = <Args extends unknown[]>(
+      event: string,
+      handler: (...args: Args) => Promise<unknown>,
+    ) =>
+      socket.on(event, async (...args: Args) => {
+        try {
+          await handler(...args);
+        } catch (e) {
+          console.error(`Error handling ${event} from user ${userId}:`, e);
+          fail("Something went wrong. Try again.");
+        }
+      });
 
-      socket.join(`match:${matchId}`);
+    // `joined` tells the client that from here on it won't miss a message.
+    handle(
+      SocketEvents.USER_JOINS_MATCH_ROOM,
+      async (id: unknown, joined?: unknown) => {
+        const matchId = parseId(id);
+        if (!matchId) return fail("Invalid match ID");
+
+        if (!(await verifyMatchParticipant(matchId, userId))) {
+          return fail("Not authorized for this chat");
+        }
+
+        await socket.join(`match:${matchId}`);
+        if (typeof joined === "function") joined();
+      },
+    );
+
+    socket.on(SocketEvents.USER_LEAVES_MATCH_ROOM, (id: unknown) => {
+      const matchId = parseId(id);
+      if (matchId) socket.leave(`match:${matchId}`);
     });
 
-    socket.on(SocketEvents.USER_LEAVES_MATCH_ROOM, (matchId: number) => {
-      if (typeof matchId !== "number") return;
-      socket.leave(`match:${matchId}`);
-    });
-
-    socket.on(SocketEvents.USER_MARKS_READ, async (matchId: number) => {
-      if (typeof matchId !== "number") return;
+    handle(SocketEvents.USER_MARKS_READ, async (id: unknown) => {
+      const matchId = parseId(id);
+      if (!matchId) return;
       const match = await verifyMatchParticipant(matchId, userId);
       if (!match) return;
 
@@ -116,38 +135,24 @@ export function setupSocketIO(httpServer: HttpServer) {
       }
     });
 
-    socket.on(
+    handle(
       SocketEvents.USER_SENDS_MESSAGE,
-      async (data: { matchId: number; content: string }) => {
-        if (!allowMessage()) {
-          socket.emit(SocketEvents.ERROR, {
-            message: "You are sending messages too fast",
-          });
-          return;
-        }
+      async (data?: { matchId?: unknown; content?: unknown } | null) => {
+        if (!allowMessage()) return fail("You are sending messages too fast");
 
-        const { matchId, content } = data;
-
-        if (typeof matchId !== "number" || typeof content !== "string") {
-          socket.emit(SocketEvents.ERROR, { message: "Invalid message data" });
-          return;
+        const matchId = parseId(data?.matchId);
+        const content = data?.content;
+        if (!matchId || typeof content !== "string") {
+          return fail("Invalid message data");
         }
 
         const trimmed = content.trim();
         if (!trimmed || trimmed.length > 2000) {
-          socket.emit(SocketEvents.ERROR, {
-            message: "Message must be 1-2000 characters",
-          });
-          return;
+          return fail("Message must be 1-2000 characters");
         }
 
         const match = await verifyMatchParticipant(matchId, userId);
-        if (!match) {
-          socket.emit(SocketEvents.ERROR, {
-            message: "Not authorized for this chat",
-          });
-          return;
-        }
+        if (!match) return fail("Not authorized for this chat");
 
         const message = await createMessage(matchId, userId, trimmed);
         messagesSent.add(1, { chat: "match" });

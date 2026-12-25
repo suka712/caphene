@@ -29,7 +29,7 @@ const server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 after(() => server.close());
 
-const LIMIT = 30;
+const LIMIT = 200;
 const hit = async (ip: string, token?: string) => {
   const res = await fetch(
     `http://127.0.0.1:${(server.address() as AddressInfo).port}`,

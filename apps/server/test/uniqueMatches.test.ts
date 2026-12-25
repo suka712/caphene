@@ -72,6 +72,34 @@ test("concurrent likes and Discover chats create one match", async () => {
   assert.deepEqual(await matchesBetween(a, b), [...ids]);
 });
 
+test("starter matches are people with a profile", async () => {
+  await sql.query("DELETE FROM users");
+  const withProfile = [
+    await createUserWithProfile(),
+    await createUserWithProfile(),
+  ];
+  for (let i = 0; i < 20; i++) await createUser();
+  const newcomer = await createUser();
+
+  const created = await request(newcomer, "POST", "/profile", {
+    displayName: "Newcomer",
+    gender: "other",
+    year: "year-1",
+    major: "japanese",
+    isPublic: false,
+    goals: ["study-buddy"],
+    vibes: ["Chill"],
+    interests: ["Thesis"],
+  });
+  assert.equal(created.status, 201);
+
+  for (const id of withProfile) {
+    assert.equal((await matchesBetween(id, newcomer)).length, 1);
+  }
+  const { rows } = await sql.query("SELECT 1 FROM matches");
+  assert.equal(rows.length, 2);
+});
+
 test("starter matches skip people who already matched the new user", async () => {
   await sql.query("DELETE FROM users");
   const existing = await createUserWithProfile();

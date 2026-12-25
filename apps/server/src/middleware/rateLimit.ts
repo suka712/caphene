@@ -21,8 +21,10 @@ const limiter = (windowMinutes: number, limit: number) =>
 
 // Applied to every route, per person or IP (in-memory, single instance).
 export const globalLimiter = limiter(1, 120);
+// Only the sign-in routes. Signing in takes three requests, and a whole class
+// can do it at once from one network.
+export const authLimiter = limiter(15, 200);
 // Unauthenticated / abusable endpoints.
-export const authLimiter = limiter(15, 30);
 export const emailCollectionLimiter = limiter(60, 10);
 // Write endpoints.
 export const swipeLimiter = limiter(1, 30);

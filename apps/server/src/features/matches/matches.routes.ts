@@ -1,7 +1,13 @@
 import { Router } from "express";
-import { getAllMatches, findOrCreatePublicMatch } from "./matches.services.js";
+import {
+  countMatches,
+  findOrCreatePublicMatch,
+  getAllMatches,
+  getMatch,
+} from "./matches.services.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "../../db/schema.js";
+import { parseId } from "../../utils/parseId.js";
 
 export const matchesRouter = Router();
 
@@ -9,8 +15,7 @@ matchesRouter.get("/", requireAuth, async (req, res) => {
   const user = req.user as User;
 
   try {
-    const result = await getAllMatches(user.id);
-    res.json(result);
+    res.json({ matches: await getAllMatches(user.id) });
   } catch (e) {
     console.log(`Error getting all matches: ${e}`);
     res.status(500).json({ error: "Something went wrong" });
@@ -20,9 +25,9 @@ matchesRouter.get("/", requireAuth, async (req, res) => {
 // Start a chat with a profile found through Discover.
 matchesRouter.post("/:targetUserId", requireAuth, async (req, res) => {
   const user = req.user as User;
-  const targetUserId = Number(req.params.targetUserId);
+  const targetUserId = parseId(req.params.targetUserId);
 
-  if (isNaN(targetUserId) || targetUserId === user.id) {
+  if (!targetUserId || targetUserId === user.id) {
     res.status(400).json({ error: "Invalid target user" });
     return;
   }
@@ -45,10 +50,26 @@ matchesRouter.get("/count", requireAuth, async (req, res) => {
   const user = req.user as User;
 
   try {
-    const result = await getAllMatches(user.id);
-    res.json({ matchCount: result.matches.length });
+    res.json({ matchCount: await countMatches(user.id) });
   } catch (e) {
     console.log(`Error getting match count: ${e}`);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+matchesRouter.get("/:matchId", requireAuth, async (req, res) => {
+  const user = req.user as User;
+  const matchId = parseId(req.params.matchId);
+
+  try {
+    const match = matchId && (await getMatch(user.id, matchId));
+    if (!match) {
+      res.status(404).json({ error: "Match not found" });
+      return;
+    }
+    res.json({ match });
+  } catch (e) {
+    console.log(`Error getting match: ${e}`);
     res.status(500).json({ error: "Something went wrong" });
   }
 });

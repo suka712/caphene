@@ -7,6 +7,7 @@ import {
   countActiveChats,
 } from "./chat.services.js";
 import { User } from "../../db/schema.js";
+import { parseId } from "../../utils/parseId.js";
 
 export const chatRouter = Router();
 
@@ -35,9 +36,9 @@ chatRouter.get("/unread-counts", requireAuth, async (req, res) => {
 
 chatRouter.get("/:matchId/messages", requireAuth, async (req, res) => {
   const user = req.user as User;
-  const matchId = Number(req.params.matchId);
+  const matchId = parseId(req.params.matchId);
 
-  if (isNaN(matchId)) {
+  if (!matchId) {
     res.status(400).json({ error: "Invalid match ID" });
     return;
   }
@@ -48,8 +49,8 @@ chatRouter.get("/:matchId/messages", requireAuth, async (req, res) => {
     return;
   }
 
-  const limit = Math.min(Number(req.query.limit) || 50, 100);
-  const beforeId = req.query.before ? Number(req.query.before) : undefined;
+  const limit = Math.min(parseId(req.query.limit) ?? 50, 100);
+  const beforeId = parseId(req.query.before) ?? undefined;
 
   try {
     const msgs = await getMessages(matchId, limit, beforeId);

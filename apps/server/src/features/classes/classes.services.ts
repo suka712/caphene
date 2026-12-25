@@ -19,6 +19,7 @@ import {
   classMessages,
   profiles,
   studySessions,
+  users,
 } from "../../db/schema.js";
 
 // Written with explicit names: drizzle drops the table prefix from columns in
@@ -131,15 +132,24 @@ export const createClass = async (
     description?: string;
     isPublic: boolean;
   },
-) => {
-  const [owned] = await db
-    .select({ count: count() })
-    .from(classMembers)
-    .where(and(eq(classMembers.userId, userId), eq(classMembers.role, "owner")));
+) =>
+  db.transaction(async (tx) => {
+    // Locks the user so that requests sent together are counted one by one.
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for("no key update");
 
-  if (owned!.count >= classConfig.maxOwnedClasses) return null;
+    const [owned] = await tx
+      .select({ count: count() })
+      .from(classMembers)
+      .where(
+        and(eq(classMembers.userId, userId), eq(classMembers.role, "owner")),
+      );
 
-  return db.transaction(async (tx) => {
+    if (owned!.count >= classConfig.maxOwnedClasses) return null;
+
     const [created] = await tx
       .insert(classes)
       .values({
@@ -157,7 +167,6 @@ export const createClass = async (
 
     return created!;
   });
-};
 
 export const updateClass = async (
   classId: number,
@@ -412,27 +421,35 @@ export const createSession = async (
   classId: number,
   userId: number,
   fields: { title: string; startsAt: Date; durationMinutes: number },
-) => {
-  const [upcoming] = await db
-    .select({ count: count() })
-    .from(studySessions)
-    .where(and(eq(studySessions.classId, classId), sessionIsUpcoming));
+) =>
+  db.transaction(async (tx) => {
+    // Locks the class so that requests sent together are counted one by one.
+    await tx
+      .select({ id: classes.id })
+      .from(classes)
+      .where(eq(classes.id, classId))
+      .for("no key update");
 
-  if (upcoming!.count >= classConfig.maxUpcomingSessions) return null;
+    const [upcoming] = await tx
+      .select({ count: count() })
+      .from(studySessions)
+      .where(and(eq(studySessions.classId, classId), sessionIsUpcoming));
 
-  const [created] = await db
-    .insert(studySessions)
-    .values({
-      classId,
-      createdBy: userId,
-      title: fields.title.trim(),
-      startsAt: fields.startsAt,
-      durationMinutes: fields.durationMinutes,
-    })
-    .returning();
+    if (upcoming!.count >= classConfig.maxUpcomingSessions) return null;
 
-  return created!;
-};
+    const [created] = await tx
+      .insert(studySessions)
+      .values({
+        classId,
+        createdBy: userId,
+        title: fields.title.trim(),
+        startsAt: fields.startsAt,
+        durationMinutes: fields.durationMinutes,
+      })
+      .returning();
+
+    return created!;
+  });
 
 // The person who planned a session, or the class owner, can cancel it.
 export const deleteSession = async (

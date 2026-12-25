@@ -17,7 +17,6 @@ import { classesRouter } from "./features/classes/classes.routes.js";
 import { swipesRouter } from "./features/swipes/swipes.routes.js";
 import {
   globalLimiter,
-  authLimiter,
   emailCollectionLimiter,
   swipeLimiter,
 } from "./middleware/rateLimit.js";
@@ -39,7 +38,7 @@ app.use(passport.initialize());
 
 app.use("/health", healthRouter);
 app.use(globalLimiter);
-app.use("/auth", authLimiter, authRouter);
+app.use("/auth", authRouter);
 app.use("/email-collection", emailCollectionLimiter, emailRouter);
 app.use("/profile", profileRouter);
 app.use("/matches", matchesRouter);

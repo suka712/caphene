@@ -7,6 +7,7 @@ import { db } from "../../db/db.js";
 import { profiles } from "../../db/schema.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { validateBody } from "../../middleware/validateBody.js";
+import { parseId } from "../../utils/parseId.js";
 import { getIO } from "../chat/socket.js";
 import { dropFromCall } from "../calls/calls.services.js";
 import { classRoom } from "./classes.socket.js";
@@ -34,12 +35,6 @@ import {
 
 export const classesRouter = Router();
 classesRouter.use(requireAuth);
-
-// Postgres integer range, so an oversized id is "not found" and not a 500.
-const parseId = (value: unknown) => {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
-};
 
 const NOT_FOUND = { message: "Class not found" };
 

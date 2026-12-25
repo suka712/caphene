@@ -99,6 +99,8 @@ export const startTestServer = async () => {
   const { callsRouter } = await import(
     "../src/features/calls/calls.routes.js"
   );
+  const { chatRouter } = await import("../src/features/chat/chat.routes.js");
+  const { emailRouter } = await import("../src/features/email/email.routes.js");
   const { setupSocketIO } = await import("../src/features/chat/socket.js");
 
   await redis.flushDb();
@@ -108,6 +110,8 @@ export const startTestServer = async () => {
   app.use(cookieParser());
   app.use("/profile", profileRouter);
   app.use("/matches", matchesRouter);
+  app.use("/chat", chatRouter);
+  app.use("/email-collection", emailRouter);
   app.use("/discover", discoverRouter);
   app.use("/swipes", swipesRouter);
   app.use("/classes", classesRouter);

@@ -393,3 +393,24 @@ test("study sessions: plan, list in order, cancel", async () => {
   assert.equal((await cancel(owner, later.body.id)).status, 200);
   assert.deepEqual(await titles(), ["Running"]);
 });
+
+test("many requests at once can't get past the limits", async () => {
+  const owner = await createUserWithProfile();
+  const classes = await Promise.all(
+    Array.from({ length: 40 }, () => request(owner, "POST", "/classes", fields)),
+  );
+  const made = classes.filter((res) => res.status === 201);
+  assert.equal(made.length, 20);
+
+  const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+  const sessions = await Promise.all(
+    Array.from({ length: 40 }, () =>
+      request(owner, "POST", `/classes/${made[0]!.body.id}/sessions`, {
+        title: "Review",
+        startsAt,
+        durationMinutes: 60,
+      }),
+    ),
+  );
+  assert.equal(sessions.filter((res) => res.status === 201).length, 20);
+});

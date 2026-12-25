@@ -1,6 +1,6 @@
 import { db } from "../../db/db.js";
-import { matches, messages, users, profiles } from "../../db/schema.js";
-import { and, count, eq, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { matches, users, profiles } from "../../db/schema.js";
+import { and, count, desc, eq, notInArray, or, sql } from "drizzle-orm";
 import { userIsOnline } from "../chat/socket.js";
 
 // The only place matches are inserted. Two people share at most one match, no
@@ -44,10 +44,11 @@ export const generateMatch = async (userId: number) => {
     ),
   ];
 
+  // Someone who never finished signing up has no profile to show.
   const [candidate] = await db
-    .select()
-    .from(users)
-    .where(notInArray(users.id, excludeIds))
+    .select({ id: profiles.userId })
+    .from(profiles)
+    .where(notInArray(profiles.userId, excludeIds))
     .orderBy(sql`RANDOM()`)
     .limit(1);
 
@@ -77,69 +78,74 @@ export const findOrCreatePublicMatch = async (
   return findOrCreateMatch(userId, targetUserId);
 };
 
-export const getAllMatches = async (userId: number) => {
-  const unreadSq = db
+const isMine = (userId: number) =>
+  or(eq(matches.userId, userId), eq(matches.matchedUserId, userId));
+
+const theOtherOne = (userId: number) =>
+  eq(
+    users.id,
+    sql`CASE WHEN ${matches.userId} = ${userId} THEN ${matches.matchedUserId} ELSE ${matches.userId} END`,
+  );
+
+// A user's matches, each seen from their side: who the other person is and how
+// many of that person's messages are unread.
+const selectMatches = (userId: number, matchId?: number) =>
+  db
     .select({
-      matchId: messages.matchId,
-      unreadCount: count(messages.id).as("unread_count"),
+      matchId: matches.id,
+      matchedUserId: users.id,
+      displayName: profiles.displayName,
+      major: profiles.major,
+      year: profiles.year,
+      photoUrl: profiles.photoUrl,
+      matchedAt: matches.createdAt,
+      lastActiveAt: users.lastActiveAt,
+      unreadCount: sql<number>`(
+        SELECT count(*)::int FROM messages m
+        WHERE m.match_id = "matches"."id"
+          AND m.sender_id <> ${userId}
+          AND m.read_at IS NULL
+      )`.as("unread_count"),
+      lastMessageAt: matches.lastMessageAt,
     })
-    .from(messages)
-    .where(and(ne(messages.senderId, userId), isNull(messages.readAt)))
-    .groupBy(messages.matchId)
-    .as("unread_sq");
-
-  const selectFields = {
-    matchId: matches.id,
-    matchedUserId: users.id,
-    displayName: profiles.displayName,
-    major: profiles.major,
-    year: profiles.year,
-    photoUrl: profiles.photoUrl,
-    matchedAt: matches.createdAt,
-    lastActiveAt: users.lastActiveAt,
-    unreadCount: sql<number>`coalesce(${unreadSq.unreadCount}, 0)`.as(
-      "unread_count",
-    ),
-    lastMessageAt: matches.lastMessageAt,
-  };
-
-  const initiated = await db
-    .select(selectFields)
     .from(matches)
-    .innerJoin(users, eq(matches.matchedUserId, users.id))
+    .innerJoin(users, theOtherOne(userId))
     .innerJoin(profiles, eq(profiles.userId, users.id))
-    .leftJoin(unreadSq, eq(unreadSq.matchId, matches.id))
-    .where(eq(matches.userId, userId));
+    .where(
+      and(
+        isMine(userId),
+        matchId === undefined ? undefined : eq(matches.id, matchId),
+      ),
+    )
+    .orderBy(
+      desc(sql`coalesce(${matches.lastMessageAt}, ${matches.createdAt})`),
+      desc(matches.id),
+    );
 
-  const received = await db
-    .select(selectFields)
+const withOnline = ({
+  matchedUserId,
+  ...match
+}: Awaited<ReturnType<typeof selectMatches>>[number]) => ({
+  ...match,
+  isOnline: userIsOnline(matchedUserId),
+});
+
+export const getAllMatches = async (userId: number) =>
+  (await selectMatches(userId)).map(withOnline);
+
+export const getMatch = async (userId: number, matchId: number) => {
+  const [match] = await selectMatches(userId, matchId);
+  return match ? withOnline(match) : null;
+};
+
+// Counts what getAllMatches lists: people whose profile still exists.
+export const countMatches = async (userId: number) => {
+  const [row] = await db
+    .select({ count: count() })
     .from(matches)
-    .innerJoin(users, eq(matches.userId, users.id))
+    .innerJoin(users, theOtherOne(userId))
     .innerJoin(profiles, eq(profiles.userId, users.id))
-    .leftJoin(unreadSq, eq(unreadSq.matchId, matches.id))
-    .where(eq(matches.matchedUserId, userId));
+    .where(isMine(userId));
 
-  const seen = new Set<number>();
-  const userMatches = [...initiated, ...received]
-    .sort((a, b) => {
-      const aTime = a.lastMessageAt
-        ? new Date(a.lastMessageAt).getTime()
-        : new Date(a.matchedAt).getTime();
-      const bTime = b.lastMessageAt
-        ? new Date(b.lastMessageAt).getTime()
-        : new Date(b.matchedAt).getTime();
-      return bTime - aTime;
-    })
-    .filter((m) => {
-      if (seen.has(m.matchId)) return false;
-      seen.add(m.matchId);
-      return true;
-    })
-    .map(({ matchedUserId, unreadCount, ...rest }) => ({
-      ...rest,
-      unreadCount: Number(unreadCount),
-      isOnline: userIsOnline(matchedUserId),
-    }));
-
-  return { matches: userMatches };
+  return row!.count;
 };

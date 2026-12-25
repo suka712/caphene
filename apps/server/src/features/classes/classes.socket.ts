@@ -1,6 +1,7 @@
 import type { Server, Socket } from "socket.io";
 import { SocketEvents } from "@caphne/shared/socket-events";
 import { messagesSent } from "../../telemetry/appMetrics.js";
+import { parseId } from "../../utils/parseId.js";
 import {
   createClassMessage,
   getMembership,
@@ -28,7 +29,7 @@ export const registerClassHandlers = (
     SocketEvents.USER_SENDS_CLASS_MESSAGE,
     async (data: { classId: number; content: string }) => {
       const { classId, content } = data ?? {};
-      if (!Number.isInteger(classId) || typeof content !== "string") {
+      if (!parseId(classId) || typeof content !== "string") {
         return fail("Invalid message data");
       }
       if (!allowMessage()) return fail("You are sending messages too fast");
@@ -56,7 +57,7 @@ export const registerClassHandlers = (
   );
 
   socket.on(SocketEvents.USER_MARKS_CLASS_READ, async (classId: number) => {
-    if (!Number.isInteger(classId)) return;
+    if (!parseId(classId)) return;
     try {
       await markClassRead(classId, userId);
     } catch (e) {

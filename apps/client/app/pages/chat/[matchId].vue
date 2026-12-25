@@ -37,22 +37,6 @@ const scrollToBottom = () => {
   });
 };
 
-const { isConnected, setupListeners, sendMessage, cleanup } = useChatSocket(
-  matchId,
-  messages,
-  currentUserId,
-  scrollToBottom,
-);
-
-const canSend = computed(
-  () => isConnected.value && newMessage.value.trim().length > 0,
-);
-
-const formatTime = (dateStr: string) => {
-  const d = new Date(dateStr);
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-};
-
 const PAGE_SIZE = 50;
 
 const fetchMessages = async (beforeId?: number) => {
@@ -64,6 +48,32 @@ const fetchMessages = async (beforeId?: number) => {
     { credentials: "include" },
   );
   return data.messages;
+};
+
+const showLatest = (latest: ChatMessage[]) => {
+  const newestShown = messages.value.at(-1)?.id;
+  const merged = mergeLatest(messages.value, latest);
+  messages.value = merged.messages;
+  if (merged.restarted) hasMore.value = latest.length === PAGE_SIZE;
+  // Leave someone reading older messages where they are if nothing is new.
+  if (messages.value.at(-1)?.id !== newestShown) scrollToBottom();
+};
+
+const { isConnected, setupListeners, sendMessage, cleanup } = useChatSocket(
+  matchId,
+  messages,
+  currentUserId,
+  scrollToBottom,
+  async () => showLatest(await fetchMessages()),
+);
+
+const canSend = computed(
+  () => isConnected.value && newMessage.value.trim().length > 0,
+);
+
+const formatTime = (dateStr: string) => {
+  const d = new Date(dateStr);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
 
 const loadMore = async () => {
@@ -88,6 +98,12 @@ const handleSend = () => {
   newMessage.value = "";
 };
 
+type ChatPartner = {
+  displayName: string;
+  isOnline: boolean;
+  lastActiveAt: string | null;
+};
+
 const icebreakers = [
   "Hey! What are you studying?",
   "Want to be study buddies?",
@@ -101,16 +117,19 @@ const useIcebreaker = (text: string) => {
 const { data, status, error } = await useAsyncData(
   `chat-${matchId}`,
   async () => {
-    const matchesData = await $fetch<{ matches: any[] }>(`${apiBase}/matches`, {
-      credentials: "include",
-    });
-    const thisMatch = matchesData.matches.find(
-      (m: any) => m.matchId === matchId,
-    );
-    if (!thisMatch) return null;
-
-    const initialMessages = await fetchMessages();
-    return { thisMatch, initialMessages };
+    try {
+      const [{ match }, initialMessages] = await Promise.all([
+        $fetch<{ match: ChatPartner }>(`${apiBase}/matches/${matchId}`, {
+          credentials: "include",
+        }),
+        fetchMessages(),
+      ]);
+      return { match, initialMessages };
+    } catch (e: any) {
+      // Not a chat of yours, or not a chat at all.
+      if ([400, 403, 404].includes(e?.statusCode)) return null;
+      throw e;
+    }
   },
   { lazy: true },
 );
@@ -138,12 +157,10 @@ watch(
       return;
     }
 
-    matchDisplayName.value = result.thisMatch.displayName;
-    isMatchOnline.value = result.thisMatch.isOnline;
-    matchLastActiveAt.value = result.thisMatch.lastActiveAt;
-    messages.value = result.initialMessages;
-    if (result.initialMessages.length < PAGE_SIZE) hasMore.value = false;
-    scrollToBottom();
+    matchDisplayName.value = result.match.displayName;
+    isMatchOnline.value = result.match.isOnline;
+    matchLastActiveAt.value = result.match.lastActiveAt;
+    showLatest(result.initialMessages);
 
     if (!listenersReady) {
       listenersReady = true;

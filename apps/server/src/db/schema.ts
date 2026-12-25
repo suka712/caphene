@@ -122,23 +122,33 @@ export const matches = pgTable(
       sql`LEAST(${t.userId}, ${t.matchedUserId})`,
       sql`GREATEST(${t.userId}, ${t.matchedUserId})`,
     ),
+    index("matches_user_idx").on(t.userId),
+    index("matches_matched_user_idx").on(t.matchedUserId),
   ],
 );
 
-export const messages = pgTable("messages", {
-  id: serial("id").primaryKey(),
-  matchId: integer("match_id")
-    .notNull()
-    .references(() => matches.id, { onDelete: "cascade" }),
-  senderId: integer("sender_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  content: text("content").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  readAt: timestamp("read_at", { withTimezone: true }),
-});
+export const messages = pgTable(
+  "messages",
+  {
+    id: serial("id").primaryKey(),
+    matchId: integer("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    senderId: integer("sender_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("messages_match_idx").on(t.matchId, t.id),
+    // Most messages have been read, so this one stays small.
+    index("messages_unread_idx").on(t.matchId).where(sql`${t.readAt} IS NULL`),
+  ],
+);
 
 export const classes = pgTable("classes", {
   id: serial("id").primaryKey(),

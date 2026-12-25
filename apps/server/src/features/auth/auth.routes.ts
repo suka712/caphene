@@ -2,6 +2,7 @@ import { Router } from "express";
 import { passport } from "./passport.js";
 import { signToken, setAuthCookie, clearAuthCookie } from "./jwt.service.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
+import { authLimiter } from "../../middleware/rateLimit.js";
 import { env } from "../../config/env.js";
 import type { User } from "../../db/schema.js";
 
@@ -9,6 +10,7 @@ export const authRouter = Router();
 
 authRouter.get(
   "/google",
+  authLimiter,
   passport.authenticate("google", {
     session: false,
     scope: ["profile", "email"],
@@ -17,6 +19,7 @@ authRouter.get(
 
 authRouter.get(
   "/google/callback",
+  authLimiter,
   passport.authenticate("google", {
     session: false,
     failureRedirect: env.clientUrl,
@@ -31,6 +34,7 @@ authRouter.get(
 
 authRouter.get(
   "/github",
+  authLimiter,
   passport.authenticate("github", {
     session: false,
     scope: ["user:email"],
@@ -39,6 +43,7 @@ authRouter.get(
 
 authRouter.get(
   "/github/callback",
+  authLimiter,
   passport.authenticate("github", {
     session: false,
     failureRedirect: env.clientUrl,

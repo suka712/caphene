@@ -127,6 +127,13 @@
       "when": 1797970848625,
       "tag": "0017_classes",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798168833221,
+      "tag": "0018_chat_indexes",
+      "breakpoints": true
     }
   ]
 }

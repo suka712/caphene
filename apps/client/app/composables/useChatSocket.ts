@@ -7,30 +7,38 @@ export const useChatSocket = (
   messages: Ref<ChatMessage[]>,
   currentUserId: ComputedRef<number | undefined>,
   scrollToBottom: () => void,
+  loadLatest: () => Promise<void>,
 ) => {
   const { getSocket, isConnected } = useSocket();
   const { clearUnread } = useChatNotifications();
 
-  const handleConnect = () => {
+  // Messages only arrive while in the room, so join first, then load whatever
+  // came before that, and only then call the chat read.
+  const enterRoom = () => {
     const socket = getSocket();
-    socket?.emit(SocketEvents.USER_JOINS_MATCH_ROOM, matchId);
-    socket?.emit(SocketEvents.USER_MARKS_READ, matchId);
+    if (!socket) return;
+    socket
+      .timeout(5000)
+      .emit(SocketEvents.USER_JOINS_MATCH_ROOM, matchId, async () => {
+        try {
+          await loadLatest();
+        } catch {
+          return; // still unread, and tried again on the next connection
+        }
+        if (!document.hidden) socket.emit(SocketEvents.USER_MARKS_READ, matchId);
+      });
   };
 
   const setupListeners = () => {
     const socket = getSocket();
     if (!socket) return;
 
-    socket.on("connect", handleConnect);
-
-    if (socket.connected) {
-      socket.emit(SocketEvents.USER_JOINS_MATCH_ROOM, matchId);
-    }
-
-    socket.emit(SocketEvents.USER_MARKS_READ, matchId);
+    socket.on("connect", enterRoom);
+    if (socket.connected) enterRoom();
     clearUnread(matchId);
 
     socket.on(SocketEvents.MATCH_ROOM_HAS_NEW_MESSAGE, (msg: ChatMessage) => {
+      if (messages.value.some((m) => m.id === msg.id)) return;
       messages.value.push(msg);
       scrollToBottom();
       if (msg.senderId !== currentUserId.value) {
@@ -65,7 +73,7 @@ export const useChatSocket = (
       socket.off(SocketEvents.MATCH_ROOM_HAS_NEW_MESSAGE);
       socket.off(SocketEvents.ERROR);
       // Only this handler: useSocket's own one keeps isConnected up to date.
-      socket.off("connect", handleConnect);
+      socket.off("connect", enterRoom);
     }
     document.removeEventListener("visibilitychange", handleVisibilityChange);
   };

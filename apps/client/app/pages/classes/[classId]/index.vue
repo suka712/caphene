@@ -96,15 +96,9 @@ const markRead = () => {
 
 const loadLatest = async () => {
   const latest = await fetchMessages();
-  const known = new Set(messages.value.map((m) => m.id));
-  const overlaps = latest.some((m) => known.has(m.id));
-  if (overlaps) {
-    messages.value.push(...latest.filter((m) => !known.has(m.id)));
-  } else {
-    // First load, or away long enough to leave a gap: start from the newest.
-    messages.value = latest;
-    hasMore.value = latest.length === PAGE_SIZE;
-  }
+  const merged = mergeLatest(messages.value, latest);
+  messages.value = merged.messages;
+  if (merged.restarted) hasMore.value = latest.length === PAGE_SIZE;
   scrollToBottom();
   markRead();
 };
