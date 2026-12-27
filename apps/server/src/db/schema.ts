@@ -26,6 +26,9 @@ export const users = pgTable("users", {
   githubId: text("github_id").unique(),
   oauthPhotoUrl: text("oauth_user_photo"),
   lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
+  // For people who joined a class with just a name. Once they have a profile,
+  // its name is the one that counts.
+  displayName: text("display_name"),
 });
 
 export type User = typeof users.$inferSelect;

@@ -6,6 +6,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   goalOptions,
   interestCategories,
@@ -15,11 +17,11 @@ import {
 } from "~/data/profileOptions";
 
 definePageMeta({
-  middleware: ["require-auth", "require-profile"],
+  middleware: ["require-auth", "require-name"],
   layout: "internal",
 });
 
-const { authUser, logout } = useAuth();
+const { authUser, logout, saveName } = useAuth();
 const { isCheckingProfile, profile } = useProfile();
 const { saveProfileField } = useProfileFieldSave();
 
@@ -111,6 +113,26 @@ const toggleNotifications = async (checked: boolean) => {
       errorMessage: "Failed to update notification preference",
     },
   );
+};
+
+// ---- For people who joined a class with just a name ----
+const name = ref(authUser.value?.displayName ?? "");
+const isSavingName = ref(false);
+const canSaveName = computed(
+  () =>
+    !!name.value.trim() && name.value.trim() !== authUser.value?.displayName,
+);
+const submitName = async () => {
+  if (!canSaveName.value || isSavingName.value) return;
+  isSavingName.value = true;
+  try {
+    await saveName(name.value.trim());
+    toast.success("Name saved");
+  } catch (e: any) {
+    toast.error(e?.data?.message ?? "Couldn't save your name. Try again.");
+  } finally {
+    isSavingName.value = false;
+  }
 };
 
 const handleLogout = async () => {
@@ -444,6 +466,63 @@ const handleLogout = async () => {
             </AccordionContent>
           </AccordionItem>
         </Accordion>
+      </div>
+    </div>
+
+    <!-- Joined a class with just a name -->
+    <div v-else class="h-full flex flex-col">
+      <div class="shrink-0 p-6 border-b border-primary/10">
+        <h1 class="font-black tracking-tight text-primary">Settings</h1>
+        <p class="text-muted-foreground text-sm font-bold truncate">
+          {{ authUser?.email }}
+        </p>
+      </div>
+      <div class="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
+        <form class="space-y-1.5" @submit.prevent="submitName">
+          <Label
+            for="name"
+            class="text-[11px] font-black uppercase tracking-widest text-muted-foreground/70"
+          >
+            Your name
+          </Label>
+          <div class="flex gap-2">
+            <Input
+              id="name"
+              v-model="name"
+              :maxlength="NAME_MAX_LENGTH"
+              class="h-11 rounded-2xl border-primary/10 bg-secondary/50 px-4 font-bold text-sm focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:border-accent/40"
+            />
+            <Button
+              type="submit"
+              class="h-11 rounded-2xl px-5 font-black"
+              :disabled="!canSaveName || isSavingName"
+            >
+              Save
+            </Button>
+          </div>
+        </form>
+
+        <div
+          class="rounded-3xl bg-secondary/50 border border-primary/10 p-5 space-y-3"
+        >
+          <p class="text-sm font-black text-primary">Want a study buddy?</p>
+          <p class="text-sm font-medium text-muted-foreground">
+            Fill in your profile, and we'll suggest people with the same major
+            and goals.
+          </p>
+          <Button as-child class="h-10 rounded-2xl px-5 font-black">
+            <NuxtLink to="/start">Fill in profile</NuxtLink>
+          </Button>
+        </div>
+
+        <button
+          type="button"
+          class="flex items-center gap-1.5 text-sm font-bold text-muted-foreground/70 hover:text-destructive transition-colors"
+          @click="handleLogout"
+        >
+          <Icon name="lucide:log-out" size="14" />
+          Log out
+        </button>
       </div>
     </div>
   </div>

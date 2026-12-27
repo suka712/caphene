@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { toast } from "vue-sonner";
+import { FieldError } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import type { ClassSummary } from "~/types/class";
 
 definePageMeta({
-  middleware: ["remember-invite", "require-auth", "require-profile"],
+  middleware: ["remember-invite", "require-auth"],
   layout: "internal",
 });
 
@@ -13,12 +16,21 @@ const {
 } = useRuntimeConfig();
 const inviteUrl = `${apiBase}/classes/invite/${encodeURIComponent(String(route.params.code))}`;
 
+const { authUser, saveName } = useAuth();
+const { profile, fetchProfile } = useProfile();
+
 const { data, status, error, refresh } = await useAsyncData(
   `invite-${route.params.code}`,
-  () =>
-    $fetch<ClassSummary & { isMember: boolean }>(inviteUrl, {
-      credentials: "include",
-    }),
+  async () => {
+    const [found, profileLoaded] = await Promise.all([
+      $fetch<ClassSummary & { isMember: boolean }>(inviteUrl, {
+        credentials: "include",
+      }),
+      fetchProfile(),
+    ]);
+    if (!profileLoaded) throw new Error("The profile didn't load");
+    return found;
+  },
   { lazy: true },
 );
 
@@ -32,11 +44,23 @@ watch(
   { immediate: true },
 );
 
+// New here: a name is enough to join. The profile can wait until they want a
+// study buddy.
+const needsName = computed(() => !profile.value && !authUser.value?.displayName);
+const name = ref("");
+const nameError = ref("");
+watch(name, () => (nameError.value = ""));
+
 const isJoining = ref(false);
 const join = async () => {
   if (isJoining.value) return;
+  if (needsName.value && !name.value.trim()) {
+    nameError.value = "Enter your name";
+    return;
+  }
   isJoining.value = true;
   try {
+    if (needsName.value) await saveName(name.value.trim());
     const { id } = await $fetch<{ id: number }>(inviteUrl, {
       method: "POST",
       credentials: "include",
@@ -106,13 +130,39 @@ onMounted(clearPendingInvite);
       >
         {{ data.description }}
       </p>
-      <Button
-        class="w-full max-w-60 h-12 rounded-2xl font-black shadow-lg shadow-primary/10"
-        :disabled="isJoining"
-        @click="join"
+      <form
+        class="w-full max-w-60 space-y-3"
+        novalidate
+        @submit.prevent="join"
       >
-        Join class
-      </Button>
+        <div v-if="needsName" class="text-left space-y-1.5">
+          <Label
+            for="name"
+            class="text-[11px] font-black uppercase tracking-widest text-muted-foreground/70"
+          >
+            What should others call you?
+          </Label>
+          <Input
+            id="name"
+            v-model="name"
+            placeholder="Your name"
+            autocomplete="given-name"
+            :maxlength="NAME_MAX_LENGTH"
+            :aria-invalid="!!nameError"
+            class="h-12 rounded-2xl border-primary/10 bg-secondary/50 px-4 font-bold text-sm focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:border-accent/40"
+          />
+          <FieldError v-if="nameError" class="text-xs font-bold">
+            {{ nameError }}
+          </FieldError>
+        </div>
+        <Button
+          type="submit"
+          class="w-full h-12 rounded-2xl font-black shadow-lg shadow-primary/10"
+          :disabled="isJoining"
+        >
+          Join class
+        </Button>
+      </form>
     </template>
 
     <Skeleton

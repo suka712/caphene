@@ -23,6 +23,8 @@ export const createProfileSchema = Type.Object({
   interests: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
 });
 
+export const nameSchema = Type.Pick(createProfileSchema, ["displayName"]);
+
 export const updateProfileSchema = Type.Partial(createProfileSchema);
 
 const BIRTHDAY_MESSAGE = "Enter a real date that isn't in the future";

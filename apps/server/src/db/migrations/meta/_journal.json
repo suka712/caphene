@@ -134,6 +134,13 @@
       "when": 1798168833221,
       "tag": "0018_chat_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798364159702,
+      "tag": "0019_display_name",
+      "breakpoints": true
     }
   ]
 }

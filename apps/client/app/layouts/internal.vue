@@ -2,7 +2,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import "vue-sonner/style.css";
 
-const { isAuthenticated } = useAuth();
+const { isAuthenticated, authUser } = useAuth();
 const { internalConnect, internalDisconnect } = useSocket();
 const { attachListeners, requestBrowserPermission } = useChatNotifications();
 const stepNav = useStepNav();
@@ -20,13 +20,13 @@ onUnmounted(() => {
 });
 
 // Someone who opened an invite link while signed out goes back to it as soon
-// as they're signed in and have a profile.
+// as they're signed in and have a name.
 const { profile } = useProfile();
 watch(
-  profile,
-  (loaded) => {
+  () => !!profile.value || !!authUser.value?.displayName,
+  (hasName) => {
     const code = getPendingInvite();
-    if (!loaded || !code) return;
+    if (!hasName || !code) return;
     clearPendingInvite();
     navigateTo(`/join/${code}`);
   },

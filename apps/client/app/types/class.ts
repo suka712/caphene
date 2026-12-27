@@ -19,8 +19,9 @@ export interface ClassMember {
   role: "owner" | "member";
   displayName: string;
   photoUrl: string | null;
-  major: string;
-  year: string;
+  // Null for members who joined with just a name.
+  major: string | null;
+  year: string | null;
 }
 
 export interface StudySession {

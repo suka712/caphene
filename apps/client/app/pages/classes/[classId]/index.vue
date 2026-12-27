@@ -11,7 +11,7 @@ import { majorOptions, yearOptions } from "~/data/profileOptions";
 import type { ClassDetail, ClassMember, ClassMessage } from "~/types/class";
 
 definePageMeta({
-  middleware: ["require-auth", "require-profile"],
+  middleware: ["require-auth", "require-name"],
   layout: "internal",
 });
 
@@ -260,6 +260,14 @@ const majorLabel = (value: string) =>
   value;
 const yearLabel = (value: string) =>
   yearOptions.find((y) => y.value === value)?.label ?? value;
+const aboutMember = (member: ClassMember) =>
+  [
+    member.role === "owner" && "Owner",
+    member.major && majorLabel(member.major),
+    member.year && yearLabel(member.year),
+  ]
+    .filter(Boolean)
+    .join(" · ") || "Member";
 
 // ---- Confirmations ----
 type Confirmation = {
@@ -754,8 +762,7 @@ const askToLeave = () => {
                 >
               </p>
               <p class="text-[11px] font-bold text-muted-foreground truncate">
-                {{ member.role === "owner" ? "Owner · " : ""
-                }}{{ majorLabel(member.major) }} · {{ yearLabel(member.year) }}
+                {{ aboutMember(member) }}
               </p>
             </div>
             <Button

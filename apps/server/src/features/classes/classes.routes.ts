@@ -1,15 +1,13 @@
 import { Router } from "express";
 import type { NextFunction, Request, Response } from "express";
 import type { Static } from "typebox";
-import { eq } from "drizzle-orm";
 import { SocketEvents } from "@caphne/shared/socket-events";
-import { db } from "../../db/db.js";
-import { profiles } from "../../db/schema.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { validateBody } from "../../middleware/validateBody.js";
 import { parseId } from "../../utils/parseId.js";
 import { getIO } from "../chat/socket.js";
 import { dropFromCall } from "../calls/calls.services.js";
+import { getPerson } from "../profile/person.js";
 import { classRoom } from "./classes.socket.js";
 import {
   browseClasses,
@@ -60,18 +58,10 @@ const requireOwner = (_req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-// Classes show members by their profile, so there has to be one.
-const requireProfile = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
-  const [profile] = await db
-    .select({ id: profiles.id })
-    .from(profiles)
-    .where(eq(profiles.userId, req.user!.id));
-  if (!profile) {
-    return res.status(403).json({ message: "Finish your profile first" });
+// Classes show members by name, so there has to be one.
+const requireName = async (req: Request, res: Response, next: NextFunction) => {
+  if (!(await getPerson(req.user!.id))) {
+    return res.status(403).json({ message: "Tell us your name first" });
   }
   next();
 };
@@ -91,7 +81,7 @@ classesRouter.get("/", async (req, res) => {
 
 classesRouter.post(
   "/",
-  requireProfile,
+  requireName,
   validateBody(classSchema, classMessages),
   async (req, res) => {
     const userId = req.user!.id;
@@ -148,11 +138,11 @@ const join = async (
   res.json({ id: classId });
 };
 
-classesRouter.post("/invite/:code", requireProfile, (req, res) =>
+classesRouter.post("/invite/:code", requireName, (req, res) =>
   join(req, res, { code: String(req.params.code) }),
 );
 
-classesRouter.post("/:classId/join", requireProfile, (req, res) =>
+classesRouter.post("/:classId/join", requireName, (req, res) =>
   join(req, res, { publicId: parseId(req.params.classId) ?? 0 }),
 );
 

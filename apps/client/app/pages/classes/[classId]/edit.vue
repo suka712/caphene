@@ -2,7 +2,7 @@
 import type { ClassDetail } from "~/types/class";
 
 definePageMeta({
-  middleware: ["require-auth", "require-profile"],
+  middleware: ["require-auth", "require-name"],
   layout: "internal",
 });
 

@@ -81,6 +81,7 @@ export const startTestServer = async () => {
   const { db } = await import("../src/db/db.js");
   const { redis } = await import("../src/db/redis.js");
   const { signToken } = await import("../src/features/auth/jwt.service.js");
+  const { authRouter } = await import("../src/features/auth/auth.routes.js");
   const { profileRouter } = await import(
     "../src/features/profile/profile.routes.js"
   );
@@ -112,6 +113,7 @@ export const startTestServer = async () => {
   app.use(express.json());
   app.use(cookieParser());
   app.use("/health", healthRouter);
+  app.use("/auth", authRouter);
   app.use("/profile", profileRouter);
   app.use("/matches", matchesRouter);
   app.use("/chat", chatRouter);

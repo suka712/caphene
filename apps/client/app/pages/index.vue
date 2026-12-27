@@ -46,7 +46,7 @@ const classSteps = [
   {
     icon: "lucide:link",
     title: "Invite your friends",
-    text: "Send one link. Once they've signed up, it takes them straight to your class.",
+    text: "Send one link. They sign in, type their name, and they're in your class.",
   },
   {
     icon: "lucide:calendar",

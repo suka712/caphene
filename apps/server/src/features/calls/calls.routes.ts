@@ -4,12 +4,13 @@ import { eq } from "drizzle-orm";
 import { SocketEvents } from "@caphne/shared/socket-events";
 import { env } from "../../config/env.js";
 import { db } from "../../db/db.js";
-import { classes, profiles } from "../../db/schema.js";
+import { classes } from "../../db/schema.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { verifyMatchParticipant } from "../chat/chat.services.js";
 import { getIO } from "../chat/socket.js";
 import { getMembership } from "../classes/classes.services.js";
 import { classRoom } from "../classes/classes.socket.js";
+import { getPerson } from "../profile/person.js";
 import {
   callsEnabled,
   createCallToken,
@@ -39,10 +40,7 @@ const requireAccess = async (
     return notFound();
   }
 
-  const [me] = await db
-    .select({ name: profiles.displayName, photoUrl: profiles.photoUrl })
-    .from(profiles)
-    .where(eq(profiles.userId, userId));
+  const me = await getPerson(userId);
   if (!me) return notFound();
 
   if (kind === "class") {

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { db } from "../../db/db.js";
-import { profiles } from "../../db/schema.js";
+import { profiles, users } from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import type { User } from "../../db/schema.js";
 import { validateBody } from "../../middleware/validateBody.js";
@@ -10,6 +10,7 @@ import { generateMatch } from "../matches/matches.services.js";
 import { matchConfig } from "../../config/matchConfig.js";
 import {
   createProfileSchema,
+  nameSchema,
   profileMessages,
   rejectFutureBirthday,
   updateProfileSchema,
@@ -105,6 +106,24 @@ profileRouter.post(
     }
 
     return res.status(201).json(created);
+  },
+);
+
+// All an invited friend needs to join a class. The rest can wait until they
+// want a study buddy.
+profileRouter.put(
+  "/name",
+  requireAuth,
+  validateBody(nameSchema, profileMessages),
+  async (req, res) => {
+    const displayName = (
+      req.body as Static<typeof nameSchema>
+    ).displayName.trim();
+    await db
+      .update(users)
+      .set({ displayName })
+      .where(eq(users.id, req.user!.id));
+    res.json({ displayName });
   },
 );
 

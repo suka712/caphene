@@ -21,6 +21,7 @@ import {
   studySessions,
   users,
 } from "../../db/schema.js";
+import { personName } from "../profile/person.js";
 
 // Written with explicit names: drizzle drops the table prefix from columns in
 // single-table selects, which would break these correlated subqueries.
@@ -321,13 +322,14 @@ export const getClassDetail = async (classId: number) => {
       .select({
         userId: classMembers.userId,
         role: classMembers.role,
-        displayName: profiles.displayName,
+        displayName: personName,
         photoUrl: profiles.photoUrl,
         major: profiles.major,
         year: profiles.year,
       })
       .from(classMembers)
-      .innerJoin(profiles, eq(profiles.userId, classMembers.userId))
+      .innerJoin(users, eq(users.id, classMembers.userId))
+      .leftJoin(profiles, eq(profiles.userId, classMembers.userId))
       .where(
         and(eq(classMembers.classId, classId), isNull(classMembers.removedAt)),
       )
@@ -352,7 +354,7 @@ const messageFields = {
   id: classMessages.id,
   classId: classMessages.classId,
   senderId: classMessages.senderId,
-  senderName: profiles.displayName,
+  senderName: personName,
   senderPhotoUrl: profiles.photoUrl,
   content: classMessages.content,
   createdAt: classMessages.createdAt,
@@ -366,7 +368,8 @@ export const getClassMessages = async (
   const rows = await db
     .select(messageFields)
     .from(classMessages)
-    .innerJoin(profiles, eq(profiles.userId, classMessages.senderId))
+    .innerJoin(users, eq(users.id, classMessages.senderId))
+    .leftJoin(profiles, eq(profiles.userId, classMessages.senderId))
     .where(
       and(
         eq(classMessages.classId, classId),
@@ -398,7 +401,8 @@ export const createClassMessage = async (
   const [message] = await db
     .select(messageFields)
     .from(classMessages)
-    .innerJoin(profiles, eq(profiles.userId, classMessages.senderId))
+    .innerJoin(users, eq(users.id, classMessages.senderId))
+    .leftJoin(profiles, eq(profiles.userId, classMessages.senderId))
     .where(eq(classMessages.id, created!.id));
 
   return { ...message!, ...updated! };

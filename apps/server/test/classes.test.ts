@@ -82,12 +82,95 @@ test("bad class details are explained, field by field", async () => {
   ]);
 });
 
-test("you need a profile to create or join a class", async () => {
+test("you need a name to create or join a class", async () => {
   const { id } = await newClass();
   const user = await createUser();
   assert.equal((await request(user, "POST", "/classes", fields)).status, 403);
   assert.equal((await join(user, id)).status, 403);
 });
+
+const createNamedUser = async (displayName: string) => {
+  const user = await createUser();
+  const res = await request(user, "PUT", "/profile/name", { displayName });
+  assert.equal(res.status, 200);
+  return user;
+};
+
+test("an invited friend gets in with just a name", async () => {
+  const { owner, id } = await newClass({ isPublic: false });
+  const code = await inviteCode(owner, id);
+  const friend = await createNamedUser("  Linh ");
+  assert.equal(
+    (await request(friend, "GET", "/auth/me")).body.user.displayName,
+    "Linh",
+  );
+
+  const joined = await request(friend, "POST", `/classes/invite/${code}`);
+  assert.equal(joined.status, 200);
+  const { body: detail } = await request(owner, "GET", `/classes/${id}`);
+  assert.deepEqual(detail.members[1], {
+    userId: friend,
+    role: "member",
+    displayName: "Linh",
+    photoUrl: null,
+    major: null,
+    year: null,
+  });
+
+  const [a, b] = [await connect(owner), await connect(friend)];
+  const live = next(a, SocketEvents.CLASS_HAS_NEW_MESSAGE);
+  b.emit(SocketEvents.USER_SENDS_CLASS_MESSAGE, { classId: id, content: "hi" });
+  assert.equal((await live).senderName, "Linh");
+  const { body: history } = await request(
+    owner,
+    "GET",
+    `/classes/${id}/messages`,
+  );
+  assert.equal(history.messages[0].senderName, "Linh");
+});
+
+test("someone with just a name is never suggested to anyone", async () => {
+  const friend = await createNamedUser("Hidden");
+  const someone = await createUserWithProfile();
+  const { text: discover } = await request(someone, "GET", "/discover");
+  assert.ok(!discover.includes("Hidden"));
+  const { status, text: swipes } = await request(someone, "GET", "/swipes");
+  assert.equal(status, 200);
+  assert.ok(!swipes.includes("Hidden"));
+  const { rows } = await sql.query(
+    "SELECT 1 FROM matches WHERE $1 IN (user_id, matched_user_id)",
+    [friend],
+  );
+  assert.equal(rows.length, 0);
+});
+
+test("the profile's name replaces the first one", async () => {
+  const friend = await createNamedUser("Li");
+  const { body } = await request(friend, "POST", "/classes", fields);
+  const profile = await request(friend, "POST", "/profile", {
+    displayName: "Linh Tran",
+    gender: "other",
+    year: "year-1",
+    major: "japanese",
+    isPublic: false,
+    goals: ["study-buddy"],
+    vibes: ["Chill"],
+    interests: ["Thesis"],
+  });
+  assert.equal(profile.status, 201);
+  const { body: detail } = await request(friend, "GET", `/classes/${body.id}`);
+  assert.equal(detail.members[0].displayName, "Linh Tran");
+  assert.equal(detail.members[0].major, "japanese");
+});
+
+for (const displayName of ["", "   ", "x".repeat(51), 5, undefined]) {
+  test(`not a name: ${JSON.stringify(displayName)?.slice(0, 12)}`, async () => {
+    const user = await createUser();
+    const res = await request(user, "PUT", "/profile/name", { displayName });
+    assert.equal(res.status, 400);
+    assert.deepEqual(Object.keys(res.body.fieldErrors), ["displayName"]);
+  });
+}
 
 test("browsing finds public classes you're not in, by name or subject", async () => {
   const { owner, id } = await newClass({ name: "Kanji 100%", subject: "JLPT" });

@@ -8,6 +8,10 @@ import type { User } from "../../db/schema.js";
 
 export const authRouter = Router();
 
+// People who came for a class may not have a profile, so they go to theirs.
+const afterSignIn = (user: User) =>
+  `${env.clientUrl}/${user.displayName ? "classes" : "profile"}`;
+
 authRouter.get(
   "/google",
   authLimiter,
@@ -28,7 +32,7 @@ authRouter.get(
     const user = req.user as User;
     const token = signToken(user.id);
     setAuthCookie(res, token);
-    res.redirect(`${env.clientUrl}/profile`);
+    res.redirect(afterSignIn(user));
   },
 );
 
@@ -52,7 +56,7 @@ authRouter.get(
     const user = req.user as User;
     const token = signToken(user.id);
     setAuthCookie(res, token);
-    res.redirect(`${env.clientUrl}/profile`);
+    res.redirect(afterSignIn(user));
   },
 );
 
@@ -63,6 +67,7 @@ authRouter.get("/me", requireAuth, (req, res) => {
       id: user.id,
       email: user.email,
       oauthPhotoUrl: user.oauthPhotoUrl,
+      displayName: user.displayName,
     },
   });
 });

@@ -40,7 +40,7 @@ Object.assign(process.env, {
 });
 
 const { startTestServer } = await import("./harness.js");
-const { sql, createUserWithProfile, request, connect } =
+const { sql, createUser, createUserWithProfile, request, connect } =
   await startTestServer();
 
 beforeEach(() => {
@@ -81,6 +81,18 @@ test("a member gets a token for their class's room, and nothing more", async () 
     canSubscribe: true,
     canPublishData: false,
   });
+});
+
+test("a member with just a name can join the call", async () => {
+  const { id } = await newClass();
+  const friend = await createUser();
+  await request(friend, "PUT", "/profile/name", { displayName: "Linh" });
+  await request(friend, "POST", `/classes/${id}/join`);
+
+  const res = await request(friend, "POST", `/calls/class/${id}`);
+  assert.equal(res.status, 200);
+  const claims = jwt.verify(res.body.token, "livekit-secret") as any;
+  assert.equal(claims.name, "Linh");
 });
 
 test("outsiders can't join or look into a call", async () => {

@@ -196,6 +196,10 @@ const handleSubmitFailure = async (failure: SubmitFailure) => {
   }
 };
 
+// They came for a class with just a name, so there's a place to go back to.
+const { authUser, fetchUser } = useAuth();
+const hasClasses = computed(() => !!authUser.value?.displayName);
+
 const isCheckingPhoto = ref(false);
 
 const onNext = async () => {
@@ -242,6 +246,8 @@ const onPrevious = () => {
   if (currentQuestion.value > 1) {
     errors.value = {};
     currentQuestion.value--;
+  } else if (hasClasses.value) {
+    navigateTo("/classes");
   }
 };
 
@@ -249,7 +255,7 @@ const stepNav = useStepNav();
 
 watchEffect(() => {
   stepNav.value = {
-    canGoBack: currentQuestion.value > 1,
+    canGoBack: currentQuestion.value > 1 || hasClasses.value,
     // Always tappable: tapping Next is what explains what's missing.
     canGoNext: true,
     isLoading: isLoading.value || isCheckingPhoto.value,
@@ -263,10 +269,9 @@ onUnmounted(() => {
   stepNav.value = null;
 });
 
-const { authUser, fetchUser } = useAuth();
-
 onMounted(async () => {
   await fetchUser();
+  displayName.value ||= authUser.value?.displayName ?? "";
 });
 
 const errorClass = "mt-2 text-xs font-bold text-left";
@@ -315,9 +320,17 @@ function pillClass(active: boolean) {
             />
             Let's get started
           </p>
-          <h1 class="text-2xl font-black tracking-tight text-primary mb-8">
+          <h1 class="text-2xl font-black tracking-tight text-primary">
             Tell us about yourself
           </h1>
+          <p
+            v-if="hasClasses"
+            class="mt-2 text-sm font-medium text-muted-foreground"
+          >
+            We need a few answers to find you a study buddy. Your classes work
+            without them.
+          </p>
+          <div class="h-8" />
 
           <!-- Gender Selection -->
           <div class="w-full mb-6 text-left">

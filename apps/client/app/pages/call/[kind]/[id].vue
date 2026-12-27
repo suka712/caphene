@@ -4,7 +4,7 @@ import type { Participant, Room, Track } from "livekit-client";
 import type { CallKind } from "~/composables/useCalls";
 
 definePageMeta({
-  middleware: ["require-auth", "require-profile"],
+  middleware: ["require-auth", "require-name"],
   layout: "internal",
   validate: (route) =>
     ["class", "match"].includes(String(route.params.kind)) &&
