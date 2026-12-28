@@ -21,7 +21,7 @@ everything that was once done to it by hand.
 
 ## Changing its setup
 
-Edit the files here, merge, and start `deploy`, which puts them in `/opt/caphne`. Then
+Edit the files here and merge. The deploy puts them in `/opt/caphne`. Then
 run `sudo /opt/caphne/infra/server/setup.sh` on the server. It is safe to run again.
 
 ## What isn't in code

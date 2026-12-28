@@ -1,12 +1,13 @@
 # GitLab CI. Everything runs on our own runners on ksx, a home server.
 #
 # Merge requests: lint, builds, tests, and a Terraform syntax check. No AWS access.
-# main:           nothing goes live by itself. Start the `deploy` job, and it backs up
-#                 the database, migrates it, restarts the API, then publishes the site.
+# main:           every merge goes live. It backs up the database, migrates it,
+#                 restarts the API, then publishes the site.
 #
-# A deploy puts everything on main live, so skipping one leaves nothing behind.
-# To roll back the code, start `deploy` on a pipeline of a new commit that reverts it;
-# the backup is in the S3 bucket caphene-db-backups-387219500825 for 30 days.
+# A deploy puts everything on main live, so a failed one leaves nothing behind once the
+# next succeeds. To deploy again without a change, run a new pipeline on main.
+# To roll back the code, merge a commit that reverts it; the backup is in the S3 bucket
+# caphene-db-backups-387219500825 for 30 days.
 #
 # Runners: `ksx` runs the checks of any branch. `ksx-deploy` takes only jobs from main.
 #
@@ -171,8 +172,8 @@ monitoring:
         - ops/monitoring/**/*
 
 # ---------------------------------------------------------------------------
-# Deploy: one click, then each job starts when the one before it succeeds.
-# A failure stops the rest. resource_group = one deploy at a time.
+# Deploy: each job starts when the one before it succeeds, and a failure stops
+# the rest. resource_group = one deploy job at a time.
 # ---------------------------------------------------------------------------
 .deploy:
   extends: .aws-oidc
@@ -182,23 +183,8 @@ monitoring:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
-deploy:
-  stage: deploy
-  tags: [ksx-deploy]
-  image: alpine:3.22
-  variables:
-    GIT_STRATEGY: none
-  script:
-    - echo "Deploying $CI_COMMIT_SHORT_SHA"
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
-      # So the pipeline says it is waiting for this job, not "skipped".
-      allow_failure: false
-
 backup-db:
   extends: .deploy
-  needs: ["deploy"]
   # pg_dump must not be older than the database.
   image: postgres:18-alpine
   before_script:

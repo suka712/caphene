@@ -183,7 +183,7 @@ resource "aws_instance" "this" {
   ipv6_address_count          = 1
 
   # Only a new instance runs this: ignore_changes below keeps it off the live one.
-  # Afterwards, start `deploy` in the pipeline of main, and join the private
+  # Afterwards, run a new pipeline on main to deploy, and join the private
   # network by hand (infra/server/README.md).
   user_data = <<-EOF
     #!/bin/bash
