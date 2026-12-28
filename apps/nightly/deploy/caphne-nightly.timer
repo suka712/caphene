@@ -1,8 +1,9 @@
 [Unit]
-Description=Run Caphne nightly before the new UTC day starts (06:30 in Vietnam)
+Description=Run Caphne nightly again at 06:50 in Vietnam, in case Retsu didn't start it
 
 [Timer]
-OnCalendar=*-*-* 23:30:00 UTC
+# After Retsu's runs at 23:30 and 23:45 UTC, and before the new UTC day starts.
+OnCalendar=*-*-* 23:50:00 UTC
 Persistent=true
 
 [Install]

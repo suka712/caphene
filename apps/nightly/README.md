@@ -1,6 +1,6 @@
 # Nightly
 
-A small Go program that runs once a day, at 23:30 UTC (06:30 in Vietnam).
+A small Go program that runs once a day, at 23:50 UTC (06:50 in Vietnam).
 
 **Study buddy suggestions.** Picks each active person's 15 suggestions for the next day and saves them in `daily_batches`, where the app already looks for them. People in the same classes rank highest, then the same major, goals, interests and vibes. Every fifth suggestion is random, and nobody is shown to far more people than anyone else. It leaves out people you've matched with or swiped on, and people who passed on you.
 

@@ -1,0 +1,22 @@
+# Emails the alerts, through the AWS topic that also carries the CPU alarm. Who
+# gets them is set there, because this repo is public. install.sh fills in
+# TOPIC_ARN from the machine's sns-topic file.
+route:
+  receiver: email
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+
+receivers:
+  - name: email
+    sns_configs:
+      - topic_arn: TOPIC_ARN
+        sigv4: { region: ap-southeast-1 }
+        subject: '{{ if eq .Status "firing" }}Caphene: {{ .GroupLabels.alertname }}{{ else }}Caphene is fine again: {{ .GroupLabels.alertname }}{{ end }}'
+        message: |-
+          {{ range .Alerts -}}
+          {{ if eq .Status "firing" }}Problem{{ else }}Over{{ end }}: {{ .Annotations.summary }}
+          Started: {{ .StartsAt.UTC.Format "Jan 2, 15:04" }} UTC{{ if ne .Status "firing" }}
+          Ended: {{ .EndsAt.UTC.Format "Jan 2, 15:04" }} UTC{{ end }}
+          {{ end }}

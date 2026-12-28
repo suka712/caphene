@@ -13,9 +13,10 @@ API server ◄── reads metrics every 15 s ── Prometheus ─┐
   chat messages, memory and disk. Kept for 90 days.
 - **Traces:** each request step by step, with its database queries. Kept for 14 days.
 - **Alerts:** [`monitoring/alerts.yml`](monitoring/alerts.yml). They show on the
-  dashboard and notify nobody yet.
+  dashboard and are sent by email.
 
-If the machine at home is off, the API carries on and the graphs have a gap.
+If the machine at home is off, the API carries on, the graphs have a gap, and no
+alerts are sent apart from the CPU alarm, which runs in AWS.
 
 ## Turning it on
 
@@ -35,6 +36,20 @@ The API sends nothing until it has these settings, in AWS Parameter Store under
 
 Restart the API afterwards. Tailscale's access rules must let the machine reach port
 9464 on the server, and the server reach port 4318 on the machine.
+
+## Emails
+
+Prometheus hands its alerts to Alertmanager, which sends them to the `caphne-alerts`
+topic in AWS. The topic emails everyone who is subscribed to it; add or remove people
+in the AWS console, under SNS.
+
+The machine at home signs in as the AWS user `caphene-alerts`, which may only send to
+that topic. Before the first install, make it an access key and save two files in
+`~/.local/share/caphene-monitoring/` there:
+
+- `sns-topic`: the topic's ARN
+- `sns-credentials` (mode 600): the key, as an AWS credentials file with a `[default]`
+  profile
 
 ## What it may not record
 

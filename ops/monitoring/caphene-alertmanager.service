@@ -1,0 +1,13 @@
+[Unit]
+Description=Emails Caphene's alerts
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/.local/share/caphene-monitoring
+Environment=AWS_SHARED_CREDENTIALS_FILE=%h/.local/share/caphene-monitoring/sns-credentials
+ExecStart=%h/.local/share/caphene-monitoring/alertmanager/alertmanager --config.file=alertmanager.yml --storage.path=alertmanager-data --web.listen-address=127.0.0.1:9095 --cluster.listen-address=
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

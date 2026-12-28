@@ -6,10 +6,17 @@ umask 077
 # The Grafana it adds a dashboard to; Retsu's scripts/deploy-monitoring.sh runs it.
 GRAFANA=$HOME/.local/share/retsu-monitoring
 
+# Made once by hand; see "Emails" in ../README.md.
+for file in sns-topic sns-credentials; do
+  [ -s "$file" ] || { echo "Missing $PWD/$file" >&2; exit 1; }
+done
+chmod 600 sns-credentials
+
 server=$(tailscale ip -4 "${SERVER_NAME:-caphene}")
 monitor=$(tailscale ip -4)
 sed -i "s/SERVER_ADDRESS/$server/" prometheus.yml
 sed -i "s/MONITOR_ADDRESS/$monitor/" tempo.yaml
+sed -i "s/TOPIC_ARN/$(cat sns-topic)/" alertmanager.yml
 sed -i "s|HOME_DIR|$HOME|" grafana/dashboards.yaml
 
 fetch() { # NAME VERSION URL SHA256 PATH_IN_ARCHIVE
@@ -25,18 +32,22 @@ fetch() { # NAME VERSION URL SHA256 PATH_IN_ARCHIVE
 fetch prometheus 3.17.0 \
   https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz \
   9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427 prometheus-3.17.0.linux-amd64/
+fetch alertmanager 0.35.1 \
+  https://github.com/prometheus/alertmanager/releases/download/v0.35.1/alertmanager-0.35.1.linux-amd64.tar.gz \
+  626bb9ae4486e14044705a6d6a0394f2ad8e3bf40df918f18f15b3d3775aa069 alertmanager-0.35.1.linux-amd64/
 fetch tempo 3.1.2 \
   https://github.com/grafana/tempo/releases/download/v3.1.2/tempo_3.1.2_linux_amd64.tar.gz \
   93a1ee385673eb9b9bfc1a02c7ca63493364b68f17418fb428a701f43b504b2b ""
 
 prometheus/promtool check config prometheus.yml
 prometheus/promtool test rules alerts_test.yml
+alertmanager/amtool check-config alertmanager.yml
 
 mkdir -p ~/.config/systemd/user
-cp caphene-prometheus.service caphene-tempo.service ~/.config/systemd/user/
+cp caphene-prometheus.service caphene-alertmanager.service caphene-tempo.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable -q caphene-prometheus caphene-tempo
-systemctl --user restart caphene-prometheus caphene-tempo
+systemctl --user enable -q caphene-prometheus caphene-alertmanager caphene-tempo
+systemctl --user restart caphene-prometheus caphene-alertmanager caphene-tempo
 
 wait_for() { # NAME URL
   for _ in $(seq 60); do curl -sf -o /dev/null -m 2 "$2" && return; sleep 1; done
@@ -44,6 +55,7 @@ wait_for() { # NAME URL
   exit 1
 }
 wait_for prometheus http://127.0.0.1:9091/-/ready
+wait_for alertmanager http://127.0.0.1:9095/-/ready
 wait_for tempo http://127.0.0.1:3200/ready
 
 # Grafana reads these again without a restart.
