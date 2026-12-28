@@ -6,7 +6,6 @@ import { requireAuth } from "../../middleware/requireAuth.js";
 import { validateBody } from "../../middleware/validateBody.js";
 import { parseId } from "../../utils/parseId.js";
 import { getIO } from "../chat/socket.js";
-import { dropFromCall } from "../calls/calls.services.js";
 import { getPerson } from "../profile/person.js";
 import { classRoom } from "./classes.socket.js";
 import {
@@ -169,9 +168,9 @@ classesRouter.post("/:classId/leave", requireMember, async (req, res) => {
   const { classId } = res.locals;
   const userId = req.user!.id;
   await leaveClass(classId, userId);
-  exitRoom(classId, userId);
-  dropFromCall(`class-${classId}`, userId);
+  // Before they leave the room, so their other open pages find out too.
   announceChange(classId);
+  exitRoom(classId, userId);
   res.json({ id: classId });
 });
 
@@ -185,10 +184,9 @@ classesRouter.delete(
     if (!userId || !(await removeMember(classId, userId))) {
       return res.status(404).json({ message: "Member not found" });
     }
-    // Before they leave the room, so their open page finds out too.
+    // Before they leave the room, so their open pages find out too.
     announceChange(classId);
     exitRoom(classId, userId);
-    dropFromCall(`class-${classId}`, userId);
     res.json({ id: classId });
   },
 );

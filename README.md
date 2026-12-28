@@ -103,8 +103,12 @@ pnpm dev
 Calls run on [LiveKit](https://livekit.io) and stay hidden until the server has `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. For local development, start one with Docker and use `ws://localhost:7880`, `devkey` and `secret`:
 
 ```bash
-docker run --rm -p 7880:7880 -p 7881:7881 livekit/livekit-server --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+docker run --rm -p 7880:7880 -p 7881:7881 --add-host host.docker.internal:host-gateway \
+  -e LIVEKIT_CONFIG='webhook: {api_key: devkey, urls: ["http://host.docker.internal:7070/calls/livekit"]}' \
+  livekit/livekit-server --dev --bind 0.0.0.0 --node-ip 127.0.0.1
 ```
+
+The server never contacts LiveKit. LiveKit tells it who joins and leaves by calling `/calls/livekit`, which is what rings people and shows who is in a call. With [LiveKit Cloud](https://cloud.livekit.io), add that address under Settings → Webhooks (`https://api.caphene.space/calls/livekit`), signed with the same API key the server has.
 
 ### Tests
 

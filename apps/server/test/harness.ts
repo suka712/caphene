@@ -97,7 +97,7 @@ export const startTestServer = async () => {
   const { classesRouter } = await import(
     "../src/features/classes/classes.routes.js"
   );
-  const { callsRouter } = await import(
+  const { callEventsRouter, callsRouter } = await import(
     "../src/features/calls/calls.routes.js"
   );
   const { chatRouter } = await import("../src/features/chat/chat.routes.js");
@@ -113,6 +113,7 @@ export const startTestServer = async () => {
   app.use(express.json());
   app.use(cookieParser());
   app.use("/health", healthRouter);
+  app.use("/calls/livekit", callEventsRouter);
   app.use("/auth", authRouter);
   app.use("/profile", profileRouter);
   app.use("/matches", matchesRouter);
@@ -198,6 +199,7 @@ export const startTestServer = async () => {
   };
 
   return {
+    base,
     sql: database.client,
     createUser,
     createUserWithProfile,

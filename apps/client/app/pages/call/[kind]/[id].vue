@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toast } from "vue-sonner";
+import { SocketEvents } from "@caphne/shared/socket-events";
 import type { Participant, Room, Track } from "livekit-client";
 import type { CallKind } from "~/composables/useCalls";
 
@@ -19,6 +20,7 @@ const {
 } = useRuntimeConfig();
 const { profile } = useProfile();
 const { getPeopleInCall } = useCalls();
+const { getSocket } = useSocket();
 
 const backTo = kind === "class" ? `/classes/${id}` : `/chat/${id}`;
 
@@ -211,31 +213,54 @@ const join = async () => {
     wantsMic.value = mic;
     wantsCamera.value = camera;
     phase.value = "ready";
-    toast.error(e?.data?.message ?? "Couldn't join the call. Try again.");
+    toast.error(
+      e?.data?.message ??
+        "Couldn't join the call. Check your connection, or try again later.",
+    );
   }
 };
 
-const leave = () => {
+const leave = (to = backTo) => {
   hasLeft = true;
   room?.disconnect();
-  navigateTo(backTo, { replace: true });
+  navigateTo(to, { replace: true });
+};
+
+// Also runs during the call, because only this page can hang up for someone who
+// was just removed from the class.
+const checkAccess = async () => {
+  try {
+    alreadyIn.value = (await getPeopleInCall(kind, id)).map((p) => p.name);
+  } catch (e: any) {
+    if (hasLeft || e?.statusCode !== 404) return;
+    if (phase.value === "in-call") {
+      toast.error("You're no longer in this class, so you left the call");
+      leave("/classes");
+    } else {
+      toast.error("This call isn't available");
+      leave();
+    }
+  }
+};
+const onClassChanged = ({ classId }: { classId: number }) => {
+  if (kind === "class" && classId === id) checkAccess();
 };
 
 onMounted(async () => {
   canShare.value = !!navigator.mediaDevices?.getDisplayMedia;
-  try {
-    alreadyIn.value = (await getPeopleInCall(kind, id)).map((p) => p.name);
-  } catch (e: any) {
-    if (e?.statusCode === 404) {
-      toast.error("This call isn't available");
-      navigateTo(backTo, { replace: true });
-    }
-  }
+  await checkAccess();
+  if (hasLeft) return;
+  const socket = getSocket();
+  socket?.on(SocketEvents.CLASS_CHANGED, onClassChanged);
+  socket?.on("connect", checkAccess);
 });
 
 onUnmounted(() => {
   hasLeft = true;
   room?.disconnect();
+  const socket = getSocket();
+  socket?.off(SocketEvents.CLASS_CHANGED, onClassChanged);
+  socket?.off("connect", checkAccess);
 });
 
 const controlClass = (isOn: boolean) =>
@@ -315,7 +340,7 @@ const controlClass = (isOn: boolean) =>
             <Button
               variant="outline"
               class="flex-1 h-12 rounded-2xl font-black border-primary/10"
-              @click="leave"
+              @click="leave()"
             >
               Back
             </Button>
@@ -440,7 +465,7 @@ const controlClass = (isOn: boolean) =>
               size="icon"
               class="size-13 rounded-2xl"
               aria-label="Leave call"
-              @click="leave"
+              @click="leave()"
             >
               <Icon name="lucide:phone-off" size="22" />
             </Button>

@@ -12,7 +12,10 @@ import { matchesRouter } from "./features/matches/matches.routes.js";
 import { chatRouter } from "./features/chat/chat.routes.js";
 import { setupSocketIO } from "./features/chat/socket.js";
 import { discoverRouter } from "./features/discover/discover.routes.js";
-import { callsRouter } from "./features/calls/calls.routes.js";
+import {
+  callEventsRouter,
+  callsRouter,
+} from "./features/calls/calls.routes.js";
 import { classesRouter } from "./features/classes/classes.routes.js";
 import { swipesRouter } from "./features/swipes/swipes.routes.js";
 import {
@@ -37,6 +40,8 @@ app.use(cookieParser());
 app.use(passport.initialize());
 
 app.use("/health", healthRouter);
+// Before the limiter: every call's reports come from a few addresses.
+app.use("/calls/livekit", callEventsRouter);
 app.use(globalLimiter);
 app.use("/auth", authRouter);
 app.use("/email-collection", emailCollectionLimiter, emailRouter);

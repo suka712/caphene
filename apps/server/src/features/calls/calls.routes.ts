@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import type { NextFunction, Request, Response } from "express";
 import { eq } from "drizzle-orm";
 import { SocketEvents } from "@caphne/shared/socket-events";
@@ -6,16 +6,20 @@ import { env } from "../../config/env.js";
 import { db } from "../../db/db.js";
 import { classes } from "../../db/schema.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
+import { parseId } from "../../utils/parseId.js";
 import { verifyMatchParticipant } from "../chat/chat.services.js";
 import { getIO } from "../chat/socket.js";
 import { getMembership } from "../classes/classes.services.js";
 import { classRoom } from "../classes/classes.socket.js";
 import { getPerson } from "../profile/person.js";
 import {
+  type CallEvent,
   callsEnabled,
   createCallToken,
   getPeopleInCall,
   MAX_IN_CALL,
+  readCallEvent,
+  recordCallEvent,
 } from "./calls.services.js";
 
 export const callsRouter = Router();
@@ -25,41 +29,38 @@ callsRouter.get("/", (_req, res) => {
   res.json({ enabled: callsEnabled });
 });
 
-// Finds the call at /calls/class/:id or /calls/match/:id for someone in it.
-// Sets who to tell when it starts, and what to call it for them.
+// Finds the call of a class or a match for someone in it: who to tell when it
+// starts, and what to call it for them.
+const findCall = async (kind: unknown, id: number, userId: number) => {
+  if (kind === "class") {
+    if (!(await getMembership(id, userId))) return null;
+    const [found] = await db
+      .select({ name: classes.name })
+      .from(classes)
+      .where(eq(classes.id, id));
+    return found ? { audience: classRoom(id), title: found.name } : null;
+  }
+  if (kind === "match") {
+    const match = await verifyMatchParticipant(id, userId);
+    if (!match) return null;
+    const other = match.userId === userId ? match.matchedUserId : match.userId;
+    return { audience: `user:${other}`, title: null };
+  }
+  return null;
+};
+
+// For /calls/class/:id and /calls/match/:id.
 const requireAccess = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
-  const notFound = () => res.status(404).json({ message: "Call not found" });
   const { kind } = req.params;
-  const id = Number(req.params.id);
+  const id = parseId(req.params.id);
   const userId = req.user!.id;
-  if (!callsEnabled || !Number.isInteger(id) || id < 1 || id > 2_147_483_647) {
-    return notFound();
-  }
-
-  const me = await getPerson(userId);
-  if (!me) return notFound();
-
-  if (kind === "class") {
-    if (!(await getMembership(id, userId))) return notFound();
-    const [found] = await db
-      .select({ name: classes.name })
-      .from(classes)
-      .where(eq(classes.id, id));
-    if (!found) return notFound();
-    res.locals.audience = classRoom(id);
-    res.locals.title = found.name;
-  } else if (kind === "match") {
-    const match = await verifyMatchParticipant(id, userId);
-    if (!match) return notFound();
-    const other = match.userId === userId ? match.matchedUserId : match.userId;
-    res.locals.audience = `user:${other}`;
-    res.locals.title = null;
-  } else {
-    return notFound();
+  const me = callsEnabled && id ? await getPerson(userId) : null;
+  if (!me || !id || !(await findCall(kind, id, userId))) {
+    return res.status(404).json({ message: "Call not found" });
   }
 
   res.locals.me = me;
@@ -67,34 +68,15 @@ const requireAccess = async (
   next();
 };
 
-const people = async (req: Request, res: Response) => {
-  try {
-    return await getPeopleInCall(res.locals.room);
-  } catch (e) {
-    console.error(`Error reaching LiveKit for ${res.locals.room}:`, e);
-    res
-      .status(502)
-      .json({ message: "Calls aren't working right now. Try again soon." });
-    return null;
-  }
-};
-
-callsRouter.get("/:kind/:id", requireAccess, async (req, res) => {
-  const inCall = await people(req, res);
-  if (inCall) res.json({ people: inCall });
+callsRouter.get("/:kind/:id", requireAccess, async (_req, res) => {
+  res.json({ people: await getPeopleInCall(res.locals.room) });
 });
 
-// When each room was last announced, so that rejoining doesn't ring again.
-const announcedAt = new Map<string, number>();
-const RING_AGAIN_MS = 60_000;
-
 callsRouter.post("/:kind/:id", requireAccess, async (req, res) => {
-  const { room, me, title, audience } = res.locals;
+  const { room, me } = res.locals;
   const userId = req.user!.id;
 
-  const inCall = await people(req, res);
-  if (!inCall) return;
-
+  const inCall = await getPeopleInCall(room);
   const others = inCall.filter((p) => p.userId !== userId);
   if (others.length >= MAX_IN_CALL) {
     return res
@@ -102,28 +84,59 @@ callsRouter.post("/:kind/:id", requireAccess, async (req, res) => {
       .json({ message: `This call is full (${MAX_IN_CALL} people)` });
   }
 
-  const now = Date.now();
-  if (
-    others.length === 0 &&
-    now - (announcedAt.get(room) ?? 0) > RING_AGAIN_MS
-  ) {
-    for (const [key, at] of announcedAt) {
-      if (now - at > RING_AGAIN_MS) announcedAt.delete(key);
-    }
-    announcedAt.set(room, now);
-    getIO()
-      .to(audience)
-      .except(`user:${userId}`)
-      .emit(SocketEvents.CALL_STARTED, {
-        kind: req.params.kind,
-        id: Number(req.params.id),
-        caller: me.name,
-        className: title,
-      });
-  }
-
   res.json({
     url: env.livekitUrl,
     token: createCallToken(room, { userId, ...me }),
   });
 });
+
+// When each room was last announced, so that rejoining doesn't ring again.
+const announcedAt = new Map<string, number>();
+const RING_AGAIN_MS = 60_000;
+
+// Rings the others when the first person is in, and not when they ask to join:
+// LiveKit turns people away once the month's free minutes are used up.
+const ringIfFirst = async ({ room, participant }: CallEvent) => {
+  const [, kind, id] = room?.name.match(/^(class|match)-(\d+)$/) ?? [];
+  if (!room || !participant || !kind) return;
+  const userId = Number(participant.identity);
+
+  const inCall = await getPeopleInCall(room.name);
+  if (inCall.some((p) => p.userId !== userId)) return;
+
+  const now = Date.now();
+  if (now - (announcedAt.get(room.name) ?? 0) <= RING_AGAIN_MS) return;
+  const call = await findCall(kind, Number(id), userId);
+  if (!call) return;
+
+  for (const [key, at] of announcedAt) {
+    if (now - at > RING_AGAIN_MS) announcedAt.delete(key);
+  }
+  announcedAt.set(room.name, now);
+  getIO()
+    .to(call.audience)
+    .except(`user:${userId}`)
+    .emit(SocketEvents.CALL_STARTED, {
+      kind,
+      id: Number(id),
+      caller: participant.name ?? "",
+      className: call.title,
+    });
+};
+
+// LiveKit reports here who joins and leaves. It has no account, so this stays
+// outside callsRouter, and is checked by its signature instead.
+export const callEventsRouter = Router();
+
+callEventsRouter.post(
+  "/",
+  express.raw({ type: "application/webhook+json" }),
+  async (req, res) => {
+    const event = readCallEvent(req.body, req.get("authorization"));
+    if (!event) return res.status(401).json({ message: "Invalid signature" });
+
+    await recordCallEvent(event);
+    if (event.event === "participant_joined") await ringIfFirst(event);
+    res.json({ received: true });
+  },
+);

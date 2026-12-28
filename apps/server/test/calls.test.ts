@@ -1,52 +1,48 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { after, beforeEach, test } from "node:test";
+import { createHash } from "node:crypto";
+import { test } from "node:test";
 import jwt from "jsonwebtoken";
 import { SocketEvents } from "@caphne/shared/socket-events";
 
-// Stands in for LiveKit's room API.
-let inRoom: Record<string, { identity: string; name: string }[]> = {};
-let isBroken = false;
-const removed: string[] = [];
-const livekit = createServer(async (req, res) => {
-  let raw = "";
-  for await (const chunk of req) raw += chunk;
-  const body = JSON.parse(raw);
-  const claims = jwt.verify(
-    req.headers.authorization!.replace("Bearer ", ""),
-    "livekit-secret",
-    { issuer: "livekit-key" },
-  ) as any;
-  const allowed = claims.video.roomAdmin && claims.video.room === body.room;
-  if (isBroken || !allowed) return res.writeHead(500).end("{}");
-  if (req.url!.endsWith("/RemoveParticipant")) {
-    removed.push(`${body.room}:${body.identity}`);
-    return res.end("{}");
-  }
-  if (!inRoom[body.room]) return res.writeHead(404).end("{}");
-  res.end(JSON.stringify({ participants: inRoom[body.room] }));
-}).listen(0);
-await new Promise((resolve) => livekit.once("listening", resolve));
-after(() => {
-  livekit.closeAllConnections();
-  livekit.close();
-});
-
 Object.assign(process.env, {
-  LIVEKIT_URL: `ws://127.0.0.1:${(livekit.address() as AddressInfo).port}`,
+  LIVEKIT_URL: "wss://livekit.example",
   LIVEKIT_API_KEY: "livekit-key",
   LIVEKIT_API_SECRET: "livekit-secret",
 });
 
 const { startTestServer } = await import("./harness.js");
-const { sql, createUser, createUserWithProfile, request, connect } =
+const { base, sql, createUser, createUserWithProfile, request, connect } =
   await startTestServer();
 
-beforeEach(() => {
-  inRoom = {};
-  isBroken = false;
+const sign = (claims: object, secret = "livekit-secret") =>
+  jwt.sign(claims, secret, { issuer: "livekit-key", expiresIn: "5m" });
+
+// Reports to the server the way LiveKit does. Returns the status.
+const report = async (
+  body: object,
+  authorization = sign({
+    sha256: createHash("sha256").update(JSON.stringify(body)).digest("base64"),
+  }),
+) => {
+  const res = await fetch(`${base}/calls/livekit`, {
+    method: "POST",
+    headers: { "content-type": "application/webhook+json", authorization },
+    body: JSON.stringify(body),
+  });
+  return res.status;
+};
+
+const joined = (room: string, userId: number, sid = `PA_${userId}`) => ({
+  event: "participant_joined",
+  room: { name: room },
+  participant: { sid, identity: String(userId), name: `User ${userId}` },
 });
+const left = (room: string, userId: number, sid = `PA_${userId}`) => ({
+  ...joined(room, userId, sid),
+  event: "participant_left",
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const newClass = async () => {
   const owner = await createUserWithProfile();
@@ -81,6 +77,7 @@ test("a member gets a token for their class's room, and nothing more", async () 
     canSubscribe: true,
     canPublishData: false,
   });
+  assert.deepEqual(claims.roomConfig, { maxParticipants: 12 });
 });
 
 test("a member with just a name can join the call", async () => {
@@ -127,12 +124,20 @@ test("the first person in rings the others once, but not themselves", async () =
     rings.push("member");
     details = data;
   });
+  const room = `class-${id}`;
 
+  // Asking to join isn't being in the call: LiveKit may still turn them away.
   await request(owner, "POST", `/calls/class/${id}`);
-  await request(owner, "POST", `/calls/class/${id}`);
-  inRoom[`class-${id}`] = [{ identity: String(owner), name: "Owner" }];
-  await request(member, "POST", `/calls/class/${id}`);
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await wait(100);
+  assert.deepEqual(rings, []);
+
+  await report(joined(room, owner));
+  await report(joined(room, member));
+  // Everyone leaves, and the first person comes straight back.
+  await report(left(room, owner));
+  await report(left(room, member));
+  await report(joined(room, owner, "PA_again"));
+  await wait(150);
 
   assert.deepEqual(rings, ["member"]);
   assert.deepEqual(details, {
@@ -155,6 +160,7 @@ test("a call in a chat rings the other person", async () => {
   );
   const res = await request(b, "POST", `/calls/match/${rows[0].id}`);
   assert.equal(res.status, 200);
+  await report(joined(`match-${rows[0].id}`, b));
   assert.deepEqual(await rang, {
     kind: "match",
     id: rows[0].id,
@@ -165,33 +171,87 @@ test("a call in a chat rings the other person", async () => {
 
 test("shows who is in the call, and stops at the limit", async () => {
   const { owner, member, id } = await newClass();
-  const path = `/calls/class/${id}`;
-  assert.deepEqual((await request(member, "GET", path)).body, { people: [] });
+  const [path, room] = [`/calls/class/${id}`, `class-${id}`];
+  const people = async () => (await request(member, "GET", path)).body.people;
+  assert.deepEqual(await people(), []);
 
-  inRoom[`class-${id}`] = Array.from({ length: 12 }, (_, i) => ({
-    identity: String(i ? 100_000 + i : owner),
-    name: `P${i}`,
-  }));
-  const { body } = await request(member, "GET", path);
-  assert.equal(body.people.length, 12);
-  assert.deepEqual(body.people[0], { userId: owner, name: "P0" });
+  await report(joined(room, owner));
+  assert.deepEqual(await people(), [{ userId: owner, name: `User ${owner}` }]);
+  for (let i = 1; i < 12; i++) await report(joined(room, 100_000 + i));
+  assert.equal((await people()).length, 12);
   assert.equal((await request(member, "POST", path)).status, 409);
   // Someone already in it may reconnect.
   assert.equal((await request(owner, "POST", path)).status, 200);
+
+  await report(left(room, 100_001));
+  assert.equal((await request(member, "POST", path)).status, 200);
+  await report({ event: "room_finished", room: { name: room } });
+  assert.deepEqual(await people(), []);
 });
 
-test("LiveKit being down is explained", async () => {
-  const { member, id } = await newClass();
-  isBroken = true;
-  const res = await request(member, "POST", `/calls/class/${id}`);
-  assert.equal(res.status, 502);
-  assert.match(res.body.message, /Calls aren't working/);
+test("rejoining from another tab counts as one person", async () => {
+  const { owner, id } = await newClass();
+  const room = `class-${id}`;
+  const count = async () =>
+    (await request(owner, "GET", `/calls/class/${id}`)).body.people.length;
+
+  await report(joined(room, owner, "PA_old"));
+  await report(joined(room, owner, "PA_new"));
+  assert.equal(await count(), 1);
+  await report(left(room, owner, "PA_old"));
+  assert.equal(await count(), 1);
+  await report(left(room, owner, "PA_new"));
+  assert.equal(await count(), 0);
 });
 
-test("losing access to a class ends your call", async () => {
+test("only LiveKit can report who is in a call", async () => {
+  const { owner, id } = await newClass();
+  const event = joined(`class-${id}`, owner);
+  const sha256 = createHash("sha256")
+    .update(JSON.stringify(event))
+    .digest("base64");
+  const { body } = await request(owner, "POST", `/calls/class/${id}`);
+
+  for (const [why, authorization] of [
+    ["nothing", ""],
+    ["another secret", sign({ sha256 }, "guess")],
+    ["another body", sign({ sha256: "something else" })],
+    ["a token for joining calls", body.token],
+  ]) {
+    assert.equal(await report(event, authorization), 401, why);
+  }
+  const asJson = await fetch(`${base}/calls/livekit`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: sign({ sha256 }),
+    },
+    body: JSON.stringify(event),
+  });
+  assert.equal(asJson.status, 401);
+  const call = await request(owner, "GET", `/calls/class/${id}`);
+  assert.deepEqual(call.body, { people: [] });
+
+  // LiveKit's own test event is about a room that isn't ours.
+  assert.equal(await report(joined("test-room", 1)), 200);
+});
+
+test("losing access to a class reaches your open call", async () => {
   const { owner, member, id } = await newClass();
-  await request(owner, "DELETE", `/classes/${id}/members/${member}`);
-  await request(owner, "POST", `/classes/${id}/leave`);
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.deepEqual(removed, [`class-${id}:${member}`, `class-${id}:${owner}`]);
+  for (const [person, act] of [
+    [
+      member,
+      () => request(owner, "DELETE", `/classes/${id}/members/${member}`),
+    ],
+    [owner, () => request(owner, "POST", `/classes/${id}/leave`)],
+  ] as const) {
+    const socket = await connect(person);
+    const told = new Promise((resolve) =>
+      socket.once(SocketEvents.CLASS_CHANGED, resolve),
+    );
+    await act();
+    assert.deepEqual(await told, { classId: id });
+    const call = await request(person, "GET", `/calls/class/${id}`);
+    assert.equal(call.status, 404);
+  }
 });
