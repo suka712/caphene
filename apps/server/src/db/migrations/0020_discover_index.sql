@@ -1,0 +1,1 @@
+CREATE INDEX "profiles_discover_idx" ON "profiles" USING btree ("updated_at","id") WHERE "profiles"."is_public";

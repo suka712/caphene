@@ -89,6 +89,7 @@ export const useChatNotifications = () => {
       const current = unreadCounts.value.get(messageData.matchId) || 0;
       unreadCounts.value.set(messageData.matchId, current + 1);
       unreadCounts.value = new Map(unreadCounts.value);
+      forgetPage(CHAT_LIST);
     });
 
     socket.on(

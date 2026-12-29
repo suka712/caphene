@@ -110,16 +110,27 @@ const {
   public: { apiBase },
 } = useRuntimeConfig();
 
+let isFiltered = false;
+
 const { data, pending: isLoadingInitialProfiles, refresh: refreshInitialProfiles } =
-  await useAsyncData(
+  await usePageData(
     "discover-profiles",
-    () =>
-      $fetch<DiscoverProfilesResponse>(`${apiBase}/discover`, {
+    5 * 60_000,
+    () => {
+      const query = activeFilterQuery();
+      isFiltered = Object.keys(query).length > 0;
+      return $fetch<DiscoverProfilesResponse>(`${apiBase}/discover`, {
         credentials: "include",
-        query: activeFilterQuery(),
-      }),
-    { lazy: true, deep: true },
+        query,
+      });
+    },
+    { deep: true },
   );
+
+// The filters are cleared on leaving, so a filtered list can't be shown again.
+onUnmounted(() => {
+  if (isFiltered) forgetPage("discover-profiles");
+});
 
 const discoverProfiles = computed(() => data.value?.profiles ?? []);
 const nextCursor = computed(() => data.value?.nextCursor ?? null);
@@ -135,6 +146,7 @@ const startChat = async (targetUserId: number) => {
       `${apiBase}/matches/${targetUserId}`,
       { method: "POST", credentials: "include" },
     );
+    forgetPage(CHAT_LIST);
     await navigateTo(`/chat/${match.id}`);
   } catch {
     toast.error("Couldn't start the chat. Try again.");
@@ -194,19 +206,12 @@ const onScroll = (e: Event) => {
 
 const scrollAreaRef = ref<InstanceType<typeof ScrollArea> | null>(null);
 
-watch(
-  isLoadingInitialProfiles,
-  (loading) => {
-    if (loading) return;
-    nextTick(() => {
-      const viewport = scrollAreaRef.value?.$el?.querySelector(
-        '[data-slot="scroll-area-viewport"]',
-      );
-      viewport?.addEventListener("scroll", onScroll);
-    });
-  },
-  { immediate: true },
-);
+watch(scrollAreaRef, (area) => {
+  const viewport = area?.$el?.querySelector(
+    '[data-slot="scroll-area-viewport"]',
+  );
+  viewport?.addEventListener("scroll", onScroll);
+});
 
 const fieldClass =
   "h-11 w-full rounded-2xl border-primary/10 bg-secondary/50 px-3.5 font-bold text-sm";

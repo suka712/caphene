@@ -28,17 +28,25 @@ interface MatchCard {
   lastActiveAt: string | null;
 }
 
-const { data, pending: isLoading } = await useAsyncData(
-  "chat-matches",
-  () =>
-    $fetch<{ matches: MatchCard[] }>(`${apiBase}/matches`, {
-      credentials: "include",
-    }).catch((e) => {
+const { data, pending: isLoading } = await usePageData(
+  CHAT_LIST,
+  60_000,
+  async () => {
+    try {
+      const list = await $fetch<{ matches: MatchCard[] }>(`${apiBase}/matches`, {
+        credentials: "include",
+      });
+      // Only for a new list: after that, the socket keeps the counts up to date.
+      initUnreadCounts(list.matches);
+      return list;
+    } catch (e) {
+      forgetPage(CHAT_LIST);
       console.error("Failed to fetch matches:", e);
       toast.error("Failed to load matches");
       return { matches: [] as MatchCard[] };
-    }),
-  { lazy: true, deep: true },
+    }
+  },
+  { deep: true },
 );
 
 const matches = computed(() => data.value?.matches ?? []);
@@ -50,8 +58,6 @@ watch(
   (loading) => {
     if (loading || listenersReady) return;
     listenersReady = true;
-
-    initUnreadCounts(matches.value);
 
     const socket = getSocket();
     if (socket) {

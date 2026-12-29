@@ -52,6 +52,7 @@ export const useAuth = () => {
       });
     } finally {
       user.value = null;
+      forgetAllPages();
       const { internalDisconnect } = useSocket();
       internalDisconnect();
     }

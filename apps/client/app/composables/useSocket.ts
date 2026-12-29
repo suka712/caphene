@@ -25,6 +25,7 @@ export const useSocket = () => {
 
     socket.on("disconnect", () => {
       isConnected.value = false;
+      forgetPage(CHAT_LIST); // messages can arrive unseen from here on
     });
 
     return socket;
@@ -36,6 +37,7 @@ export const useSocket = () => {
       socket.disconnect();
       socket = null;
       isConnected.value = false;
+      forgetPage(CHAT_LIST);
     }
   };
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startTestServer } from "./harness.js";
 
-const { createUserWithProfile, request } = await startTestServer();
+const { createUserWithProfile, request, sql } = await startTestServer();
 const { ageOn } = await import("../src/features/profile/publicProfile.js");
 
 const today = new Date();
@@ -79,6 +79,40 @@ test("Discover paging still works", async () => {
     (p: { id: number }) => p.id,
   );
   assert.equal(new Set(ids).size, ids.length);
+});
+
+test("Discover shows everyone once, also when saved at the same moment", async () => {
+  const me = await createUserWithProfile();
+  const others: number[] = [];
+  for (let i = 0; i < 24; i++) others.push(await createUserWithProfile());
+  // A third share one time, a third are microseconds apart, the rest are older.
+  await sql.query(
+    `UPDATE profiles SET is_public = user_id = ANY($1), updated_at = CASE user_id % 3
+       WHEN 0 THEN timestamptz '2030-01-01 10:00:00.123456Z'
+       WHEN 1 THEN timestamptz '2030-01-01 10:00:00.123Z' + user_id * interval '1 microsecond'
+       ELSE timestamptz '2029-01-01Z' + user_id * interval '1 minute' END`,
+    [others],
+  );
+
+  const seen: number[] = [];
+  let query = "";
+  do {
+    const { body } = await request(me, "GET", `/discover${query}`);
+    seen.push(...body.profiles.map((p: { userId: number }) => p.userId));
+    query = body.nextCursor && `?${new URLSearchParams(body.nextCursor)}`;
+  } while (query && seen.length < 100);
+
+  assert.equal(seen.length, 24);
+  assert.deepEqual(seen.toSorted((a, b) => a - b), others);
+});
+
+test("Discover refuses a cursor that makes no sense", async () => {
+  const me = await createUserWithProfile();
+  for (const query of ["updatedAt=soon&id=1", "updatedAt=2026-01-01T00:00:00.000Z", "id=5", "updatedAt=2026-01-01T00:00:00.000Z&id=x"]) {
+    assert.equal((await request(me, "GET", `/discover?${query}`)).status, 400, query);
+  }
+  // What the page sent before cursors had microseconds.
+  assert.equal((await request(me, "GET", "/discover?updatedAt=2026-01-01T00:00:00.000Z&id=5")).status, 200);
 });
 
 test("age changes on the birthday itself", () => {

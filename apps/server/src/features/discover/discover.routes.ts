@@ -1,11 +1,25 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
-import { getPublicProfiles, countPublicProfiles } from "./discover.services.js";
+import {
+  type DiscoverCursor,
+  getPublicProfiles,
+  countPublicProfiles,
+} from "./discover.services.js";
 import { toPublicProfile } from "../profile/publicProfile.js";
+import { parseId } from "../../utils/parseId.js";
 
 export const discoverRouter = Router();
 
 const LIMIT = 10;
+
+const parseCursor = (updatedAt: unknown, id: unknown): DiscoverCursor | null => {
+  const lastId = parseId(id);
+  const isTime =
+    typeof updatedAt === "string" &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?Z$/.test(updatedAt) &&
+    !Number.isNaN(Date.parse(updatedAt));
+  return isTime && lastId ? { updatedAt, id: lastId } : null;
+};
 
 // Internal for profile display
 discoverRouter.get("/count", requireAuth, async (req, res) => {
@@ -22,10 +36,8 @@ discoverRouter.get("/count", requireAuth, async (req, res) => {
 
 discoverRouter.get("/", requireAuth, async (req, res) => {
   const { updatedAt, id, major, year, interests } = req.query;
-  const cursor =
-    updatedAt && id
-      ? { updatedAt: new Date(updatedAt as string), id: Number(id) }
-      : undefined;
+  const cursor = updatedAt || id ? parseCursor(updatedAt, id) : undefined;
+  if (cursor === null) return res.status(400).json({ error: "Invalid cursor" });
   const user = req.user!;
 
   const filters = {
@@ -43,7 +55,7 @@ discoverRouter.get("/", requireAuth, async (req, res) => {
   const profiles = hasMore ? rows.slice(0, LIMIT) : rows;
   const nextCursor = hasMore
     ? {
-        updatedAt: profiles[profiles.length - 1].updatedAt,
+        updatedAt: profiles[profiles.length - 1].exactUpdatedAt,
         id: profiles[profiles.length - 1].id,
       }
     : null;

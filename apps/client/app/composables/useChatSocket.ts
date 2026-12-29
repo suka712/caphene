@@ -57,6 +57,7 @@ export const useChatSocket = (
     const socket = getSocket();
     if (!socket) return;
     socket.emit(SocketEvents.USER_SENDS_MESSAGE, { matchId, content });
+    forgetPage(CHAT_LIST);
   };
 
   const handleVisibilityChange = () => {

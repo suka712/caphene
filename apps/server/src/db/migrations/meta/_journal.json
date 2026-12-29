@@ -141,6 +141,13 @@
       "when": 1798364159702,
       "tag": "0019_display_name",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798516776816,
+      "tag": "0020_discover_index",
+      "breakpoints": true
     }
   ]
 }

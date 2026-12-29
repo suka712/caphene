@@ -25,13 +25,14 @@ const {
   public: { apiBase },
 } = useRuntimeConfig();
 
-const { data, pending: isLoading } = await useAsyncData(
+const { data, pending: isLoading } = await usePageData(
   "matches-candidates",
+  5 * 60_000,
   () =>
     $fetch<{ profiles: SwipeCandidate[] }>(`${apiBase}/swipes`, {
       credentials: "include",
     }),
-  { lazy: true, deep: true },
+  { deep: true },
 );
 
 const remainingCandidates = computed(() => data.value?.profiles ?? []);
@@ -68,7 +69,9 @@ const handleSwipe = async (decision: "like" | "pass") => {
       credentials: "include",
       body: { targetUserId, decision },
     });
+    if (decision === "like") forgetPage(CHAT_LIST);
   } catch (e) {
+    forgetPage("matches-candidates"); // they weren't swiped, so show them again
     console.error("Failed to record swipe:", e);
     toast.error("Failed to record swipe");
   } finally {

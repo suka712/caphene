@@ -114,8 +114,9 @@ const useIcebreaker = (text: string) => {
   newMessage.value = text;
 };
 
-const { data, status, error } = await useAsyncData(
+const { data, status, error } = await usePageData(
   `chat-${matchId}`,
+  60_000,
   async () => {
     try {
       const [{ match }, initialMessages] = await Promise.all([
@@ -131,7 +132,6 @@ const { data, status, error } = await useAsyncData(
       throw e;
     }
   },
-  { lazy: true },
 );
 
 const isLoading = computed(
@@ -170,8 +170,12 @@ watch(
   { immediate: true },
 );
 
+// Messages kept from an earlier visit are there before the page is.
+onMounted(scrollToBottom);
+
 onUnmounted(() => {
   cleanup();
+  if (data.value) data.value.initialMessages = messages.value.slice(-PAGE_SIZE);
 });
 </script>
 

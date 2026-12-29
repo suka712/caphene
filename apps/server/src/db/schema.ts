@@ -57,7 +57,10 @@ export const profiles = pgTable("profiles", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+}, (t) => [
+  // Discover's order, read backwards for the newest first.
+  index("profiles_discover_idx").on(t.updatedAt, t.id).where(sql`${t.isPublic}`),
+]);
 
 export const emailCollection = pgTable("email_collection", {
   id: serial("id").primaryKey(),
